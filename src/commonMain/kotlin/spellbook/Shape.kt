@@ -13,7 +13,11 @@ public sealed class Shape {
     public data object Anything : Shape()
     public data object Bool : Shape()
     /** A whole number, at least [minimum] and at most [maximum] where given. */
-    public data class Integer(val minimum: Long? = null, val maximum: Long? = null) : Shape()
+    public data class Integer(val minimum: Long? = null, val maximum: Long? = null) : Shape() {
+        init {
+            require(minimum == null || maximum == null || minimum <= maximum) { "Minimum $minimum is more than maximum $maximum" }
+        }
+    }
     public data object Number : Shape()
     public data object Text : Shape()
 
@@ -44,7 +48,7 @@ public sealed class Shape {
         public fun keyPath(computed: Boolean = true): Shape = ListOf(OneOf(Text, index), computed)
 
         /** An index into a list. */
-        public val index: Shape = Integer(minimum = 0)
+        public val index: Integer = Integer(minimum = 0)
     }
 }
 

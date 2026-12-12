@@ -74,22 +74,41 @@ public class ComputeException internal constructor(
 public expect abstract class StacklessException(message: String?, cause: Throwable?) : Exception
 
 /**
- * A failure. Failing is ordinary control flow (`either` tries branches, `default` replaces failures, `exists` asks
- * whether a value fails), so it has to be cheap, and throwing is not: unwinding costs microseconds a frame on native
- * targets, and every new exception records a stack trace there. So inside the engine a failure is this one object,
- * returned in place of a value, and what failed and where is kept in the [Evaluation]. Public readers throw it, so
- * that a keyword's code stays simple, and the keyword's boundary turns that back into a returned value, so a throw
- * never travels further than one keyword. It carries nothing, so threads can share it.
+ * A failure, returned in place of a value. Failing is ordinary control flow (`either` tries branches, `default`
+ * replaces failures, `exists` asks whether a value fails), so it has to be cheap, and throwing is not: unwinding costs
+ * microseconds a frame on native targets, and every new exception records a stack trace there. So inside the engine
+ * a failure is this marker, returned, and what failed and where is kept in the [Evaluation]. It is never thrown.
  */
-@PublishedApi internal object Failed : StacklessException(null, null)
+@PublishedApi internal object Failed
+
+/**
+ * What public readers throw when what they read fails, so that a keyword's code stays simple; the keyword's boundary
+ * catches it and returns [Failed], so a throw never travels further than one keyword. It is a [Throwable] but not an
+ * [Exception], so that a keyword's own `catch (e: Exception)` doesn't swallow a failure by accident. Each
+ * [Evaluation] makes its own, the first time it throws, so nothing mutable is shared between threads.
+ */
+@PublishedApi internal expect class Unwind() : Throwable
 
 /** How deeply expressions may nest before evaluation gives up, rather than overflowing the stack. */
 public const val MAX_DEPTH: Int = 256
+
+/** A failure kept, to fail with again later or to read: where it happened, why, and whether it is loading. */
+internal class Snapshot(
+    val reason: String?,
+    val explain: (() -> String)?,
+    val cause: Throwable?,
+    val loading: Boolean,
+    /** Innermost first, as [Evaluation.path]. */
+    val path: List<Any>,
+) {
+    fun reason(): String = reason ?: explain!!()
+}
 
 /** State shared by everything one call to [Compute.compute] evaluates. Never shared between threads. */
 @PublishedApi internal class Evaluation {
     var depth = 0
     private var regexes: HashMap<String, Regex>? = null
+    private var signal: Unwind? = null
 
     // The latest failure. Its reason is only worked out if someone reads it.
     private var reason: String? = null
@@ -101,12 +120,15 @@ public const val MAX_DEPTH: Int = 256
     /** Where the latest failure happened, innermost first, filled in as it travels out. */
     val path = ArrayList<Any>(16)
 
+    /** What to throw to unwind out of a keyword after a failure. */
+    val unwind: Unwind get() = signal ?: Unwind().also { signal = it }
+
     fun regex(pattern: String): Regex {
         val cache = regexes ?: HashMap<String, Regex>().also { regexes = it }
         return cache.getOrPut(pattern) { Regex(pattern) }
     }
 
-    /** Records a new failure and returns [Failed], to be returned or thrown. */
+    /** Records a new failure and returns [Failed]. */
     fun failed(reason: String?, explain: (() -> String)?, cause: Throwable? = null, loading: Boolean = false): Failed {
         this.reason = reason
         this.explain = explain
@@ -114,6 +136,12 @@ public const val MAX_DEPTH: Int = 256
         this.loading = loading
         path.clear()
         return Failed
+    }
+
+    /** Records a new failure and throws. */
+    fun fail(reason: String?, explain: (() -> String)?, loading: Boolean = false): Nothing {
+        failed(reason, explain, loading = loading)
+        throw unwind
     }
 
     /** Records a failure because of [e], thrown by something other than the engine, such as a bad regular expression. */
@@ -142,9 +170,53 @@ public const val MAX_DEPTH: Int = 256
         return Failed
     }
 
+    /** The latest failure, kept so that it outlives the next one. */
+    fun snapshot(): Snapshot = Snapshot(reason, explain, cause, loading, ArrayList(path))
+
+    /** Makes [snapshot] the latest failure again, and returns [Failed]. */
+    fun restore(snapshot: Snapshot): Failed {
+        reason = snapshot.reason
+        explain = snapshot.explain
+        cause = snapshot.cause
+        loading = snapshot.loading
+        path.clear()
+        path.addAll(snapshot.path)
+        return Failed
+    }
+
     /** The latest failure as an exception, for the caller. */
     fun exception(): ComputeException =
         ComputeException(reason ?: explain!!().also { reason = it }, path.asReversed().toList(), loading, cause)
+}
+
+/**
+ * A failure kept by [Context.capture], to fail with again through [Context.fail], as a cache of computed values
+ * would. Its [path] is from where it was captured inward.
+ */
+public class Failure internal constructor(internal val snapshot: Snapshot) {
+    public val reason: String get() = snapshot.reason()
+    public val path: List<Any> get() = snapshot.path.asReversed()
+    public val loading: Boolean get() = snapshot.loading
+    override fun toString(): String = "Failure($path: $reason)"
+}
+
+/**
+ * Notes values that are loading while a keyword carries on through the rest of a list, so that one evaluation finds
+ * every value it is waiting for, not just the first. The answer is loading all the same, unless something else fails
+ * outright.
+ */
+internal class Waiting {
+    private var first: Snapshot? = null
+
+    /** After a failure: whether it is loading, in which case it is noted and the caller may carry on. */
+    fun note(evaluation: Evaluation): Boolean {
+        if (!evaluation.loading) return false
+        if (first == null) first = evaluation.snapshot()
+        return true
+    }
+
+    /** The first loading value noted, as the failure, or null if there was none. */
+    fun failure(evaluation: Evaluation): Failed? = first?.let { evaluation.restore(it) }
 }
 
 /**
@@ -156,7 +228,9 @@ public const val MAX_DEPTH: Int = 256
  * missing field is a failure unless the reader is given a fallback, as in `bool(spec, "reversed", false)`.
  *
  * A keyword fails with [fail], or [loading] when a value it needs hasn't arrived, and recovers from a failure with
- * [orElse]. Don't catch exceptions around readers: failures travel with an internal signal, not a [ComputeException].
+ * [orElse] or [capture]. Failures travel as an internal signal, not a [ComputeException], so don't catch [Throwable]
+ * (or use `runCatching`) around readers. To compute a sub-expression, use [value] rather than [Compute.compute],
+ * which would start a separate evaluation with its own nesting limit.
  */
 public class Context internal constructor(
     public val engine: Compute,
@@ -184,37 +258,55 @@ public class Context internal constructor(
     // Failing and recovering.
 
     /** Fails, so that the expression's `default` applies, or the failure reaches the caller. */
-    public fun fail(reason: String): Nothing = throw evaluation.failed(reason, null)
+    public fun fail(reason: String): Nothing = evaluation.fail(reason, null)
 
     /**
      * Fails with a reason that is only worked out if it is read, which saves building it when a `default` applies.
      * It may be read after the keyword has returned, so it must not read anything that changes after the failure.
      */
-    public fun fail(reason: () -> String): Nothing = throw evaluation.failed(null, reason)
+    public fun fail(reason: () -> String): Nothing = evaluation.fail(null, reason)
+
+    /** Fails again with a [failure] kept by [capture]. */
+    public fun fail(failure: Failure): Nothing {
+        evaluation.restore(failure.snapshot)
+        throw evaluation.unwind
+    }
 
     /**
      * Fails because a value isn't available yet, such as data still on its way. A `default` applies, as it does to a
      * failure, so content can show a placeholder; but `exists`, `count` and `either` don't decide anything on a value
      * that is loading, and pass it on. A caller sees [ComputeException.loading].
      */
-    public fun loading(what: String): Nothing = throw evaluation.failed(what, null, loading = true)
+    public fun loading(what: String): Nothing = evaluation.fail(what, null, loading = true)
 
     /** Computes [read], or [otherwise] if it fails. A value that is loading isn't a failure here, and is passed on. */
     public inline fun <T> orElse(read: Context.() -> T, otherwise: Context.() -> T): T = try {
         read()
-    } catch (e: Failed) {
+    } catch (e: Unwind) {
         if (evaluation.loading) throw e
         otherwise()
+    }
+
+    /** Computes [read], returning its value, or a [Failure] to fail with later, as a cache would keep either. */
+    public fun capture(read: Context.() -> Any?): Any? = try {
+        read()
+    } catch (e: Unwind) {
+        Failure(evaluation.snapshot())
+    } catch (e: Exception) {
+        evaluation.failedBecause(e)
+        Failure(evaluation.snapshot())
     }
 
     /** Computes [read], adding [segment] to the path of any failure. */
     public inline fun <T> within(segment: Any, read: Context.() -> T): T = try {
         read()
-    } catch (e: Failed) {
-        throw evaluation.within(segment)
+    } catch (e: Unwind) {
+        evaluation.within(segment)
+        throw e
     } catch (e: Exception) {
         evaluation.failedBecause(e)
-        throw evaluation.within(segment)
+        evaluation.within(segment)
+        throw evaluation.unwind
     }
 
     // Inside the engine: failures are returned, as Failed, rather than thrown.
@@ -259,6 +351,12 @@ public class Context internal constructor(
     internal fun attempt(spec: Any?, name: String): Any? = attempt(spec, name) { it }
 
     internal fun toBool(value: Any?): Any? = value as? Boolean ?: failed { "Expected a boolean but got ${value.describe()}" }
+    private fun toInt(value: Any?): Any? = value.toIntOrNull() ?: failed { "Expected an integer but got ${value.describe()}" }
+    private fun toDouble(value: Any?): Any? = (value as? Number)?.toDouble() ?: failed { "Expected a number but got ${value.describe()}" }
+    private fun toText(value: Any?): Any? = value as? String ?: failed { "Expected a string but got ${value.describe()}" }
+    private fun toInstant(value: Any?): Any? = value.toInstantOrNull() ?: failed { "Expected a date but got ${value.describe()}" }
+    private fun toMap(value: Any?): Any? = value.asMap() ?: failed { "Expected a map but got ${value.describe()}" }
+    private fun toList(value: Any?): Any? = value as? List<*> ?: failed { "Expected a list but got ${value.describe()}" }
 
     // Values, unnamed: an element of a list, or a whole spec.
 
@@ -267,19 +365,20 @@ public class Context internal constructor(
 
     public fun bool(spec: Any?): Boolean = attempt(spec) { toBool(it) }.orThrow() as Boolean
 
-    public fun int(spec: Any?): Int = attempt(spec) { it.toIntOrNull() ?: failed { "Expected an integer but got ${it.describe()}" } }.orThrow() as Int
+    public fun int(spec: Any?): Int = attempt(spec) { toInt(it) }.orThrow() as Int
 
-    public fun double(spec: Any?): Double = attempt(spec) { (it as? Number)?.toDouble() ?: failed { "Expected a number but got ${it.describe()}" } }.orThrow() as Double
+    public fun double(spec: Any?): Double = attempt(spec) { toDouble(it) }.orThrow() as Double
 
-    public fun string(spec: Any?): String = attempt(spec) { it as? String ?: failed { "Expected a string but got ${it.describe()}" } }.orThrow() as String
+    public fun string(spec: Any?): String = attempt(spec) { toText(it) }.orThrow() as String
 
-    public fun instant(spec: Any?): kotlin.time.Instant = attempt(spec) { it.toInstantOrNull() ?: failed { "Expected a date but got ${it.describe()}" } }.orThrow() as kotlin.time.Instant
+    public fun instant(spec: Any?): kotlin.time.Instant = attempt(spec) { toInstant(it) }.orThrow() as kotlin.time.Instant
 
     /** Computes a map. Its values are not computed. */
-    public fun map(spec: Any?): Map<String, Any?> = attempt(spec) { it.asMap() ?: failed { "Expected a map but got ${it.describe()}" } }.orThrow().asMap()!!
+    public fun map(spec: Any?): Map<String, Any?> = attempt(spec) { toMap(it) }.orThrow().asMap()!!
 
     /** Computes a list, but not its elements: compute those as they are needed, so that a keyword can stop early. */
-    public fun elements(spec: Any?): List<Any?> = attempt(spec) { it as? List<*> ?: failed { "Expected a list but got ${it.describe()}" } }.orThrow() as List<Any?>
+    @Suppress("UNCHECKED_CAST")
+    public fun elements(spec: Any?): List<Any?> = attempt(spec) { toList(it) }.orThrow() as List<Any?>
 
     /** Computes a list, then each element with [element]. */
     public fun <T> list(spec: Any?, element: Context.(Any?) -> T): List<T> {
@@ -293,11 +392,17 @@ public class Context internal constructor(
     public fun list(spec: Any?): List<Any?> {
         val list = elements(spec)
         val out = ArrayList<Any?>(list.size)
+        val waiting = Waiting()
         for (i in list.indices) {
             val value = attempt(list[i])
-            if (value === Failed) throw evaluation.within(i)
+            if (value === Failed) {
+                evaluation.within(i)
+                if (waiting.note(evaluation)) continue
+                throw evaluation.unwind
+            }
             out += value
         }
+        if (waiting.failure(evaluation) != null) throw evaluation.unwind
         return out
     }
 
@@ -305,26 +410,31 @@ public class Context internal constructor(
 
     /** Reads the field [name] of [spec] with [read], adding [name] to the path of any failure. */
     public inline fun <T> field(spec: Any?, name: String, read: Context.(Any?) -> T): T {
-        val map = spec as? Map<*, *> ?: throw evaluation.failed(null, { "Expected a map with $name but got ${spec.describe()}" })
-        if (name !in map) throw evaluation.failed(null, { "Missing $name" }).also { evaluation.path += name }
+        val map = spec as? Map<*, *> ?: evaluation.fail(null, { "Expected a map with $name but got ${spec.describe()}" })
+        if (name !in map) {
+            evaluation.failed(null, { "Missing $name" })
+            evaluation.within(name)
+            throw evaluation.unwind
+        }
         return within(name) { read(map[name]) }
     }
 
     public fun value(spec: Any?, name: String): Any? = attempt(spec, name).orThrow()
     public fun bool(spec: Any?, name: String): Boolean = attempt(spec, name) { toBool(it) }.orThrow() as Boolean
-    public fun int(spec: Any?, name: String): Int = field(spec, name) { int(it) }
-    public fun double(spec: Any?, name: String): Double = field(spec, name) { double(it) }
-    public fun string(spec: Any?, name: String): String = field(spec, name) { string(it) }
-    public fun instant(spec: Any?, name: String): kotlin.time.Instant = field(spec, name) { instant(it) }
-    public fun map(spec: Any?, name: String): Map<String, Any?> = field(spec, name) { map(it) }
-    public fun elements(spec: Any?, name: String): List<Any?> = field(spec, name) { elements(it) }
+    public fun int(spec: Any?, name: String): Int = attempt(spec, name) { toInt(it) }.orThrow() as Int
+    public fun double(spec: Any?, name: String): Double = attempt(spec, name) { toDouble(it) }.orThrow() as Double
+    public fun string(spec: Any?, name: String): String = attempt(spec, name) { toText(it) }.orThrow() as String
+    public fun instant(spec: Any?, name: String): kotlin.time.Instant = attempt(spec, name) { toInstant(it) }.orThrow() as kotlin.time.Instant
+    public fun map(spec: Any?, name: String): Map<String, Any?> = attempt(spec, name) { toMap(it) }.orThrow().asMap()!!
+    @Suppress("UNCHECKED_CAST")
+    public fun elements(spec: Any?, name: String): List<Any?> = attempt(spec, name) { toList(it) }.orThrow() as List<Any?>
     public fun list(spec: Any?, name: String): List<Any?> = field(spec, name) { list(it) }
     public fun <T> list(spec: Any?, name: String, element: Context.(Any?) -> T): List<T> = field(spec, name) { list(it, element) }
 
     public fun bool(spec: Any?, name: String, otherwise: Boolean): Boolean = if (spec.has(name)) bool(spec, name) else otherwise
     public fun int(spec: Any?, name: String, otherwise: Int): Int = if (spec.has(name)) int(spec, name) else otherwise
 
-    @PublishedApi internal fun Any?.orThrow(): Any? = if (this === Failed) throw Failed else this
+    @PublishedApi internal fun Any?.orThrow(): Any? = if (this === Failed) throw evaluation.unwind else this
 
     /** Computes the whole of [value], turning a failure into a [ComputeException]. */
     internal fun outermost(value: Any?): Any? {
@@ -344,7 +454,7 @@ public class Context internal constructor(
         evaluation.depth++
         val value = try {
             with(keyword) { compute(returns[name]) }
-        } catch (e: Failed) {
+        } catch (e: Unwind) {
             Failed
         } catch (e: Exception) {
             evaluation.failedBecause(e)

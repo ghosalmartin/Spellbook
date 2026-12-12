@@ -24,14 +24,17 @@ internal fun Number.isIntegral(): Boolean = this is Int || this is Long || this 
 
 /**
  * Equality as JSON sees it: numbers are equal when their values are (`1 == 1.0`, `0.0 == -0.0`), and lists and maps
- * when their contents are.
+ * when their contents are. NaN, which JSON can't hold, equals NaN, so that a value always equals itself.
  */
 public fun jsonEquals(a: Any?, b: Any?): Boolean = when {
-    a is Number && b is Number -> compareNumbers(a, b) == 0
+    a is Number && b is Number -> compareNumbers(a, b) == 0 || (a.toDouble().isNaN() && b.toDouble().isNaN())
     a is List<*> && b is List<*> -> a.size == b.size && a.indices.all { jsonEquals(a[it], b[it]) }
     a is Map<*, *> && b is Map<*, *> -> a.size == b.size && a.all { (k, v) -> b.containsKey(k) && jsonEquals(v, b[k]) }
     else -> a == b
 }
+
+/** A hash code that agrees with [jsonEquals]: values that are equal as JSON hash alike. */
+public fun jsonHash(value: Any?): Int = value.jsonKey().hashCode()
 
 /**
  * A key equal for values that are [jsonEquals], for hashing: whole numbers become longs, and lists and maps are

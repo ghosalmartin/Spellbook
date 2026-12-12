@@ -36,7 +36,10 @@ public object Keywords {
             ),
         ),
     ) { spec ->
-        // Stops at the first condition that decides the answer, so later ones may fail without failing it.
+        // Stops at the first condition that decides the answer, so later ones may fail without failing it. A
+        // condition that is loading doesn't decide anything, so the rest are still read: one of them may decide
+        // the answer anyway, and the values they wait for are found now rather than one at a time.
+        val waiting = Waiting()
         fun Context.all(name: String, expected: Boolean): Any? {
             if (!spec.has(name)) return true
             val conditions = attempt(spec, name) { it as? List<*> ?: failed { "Expected a list but got ${it.describe()}" } }
@@ -44,13 +47,21 @@ public object Keywords {
             conditions as List<*>
             for (i in conditions.indices) {
                 val condition = attempt(conditions[i]) { toBool(it) }
-                if (condition === Failed) { evaluation.within(i); return evaluation.within(name) }
+                if (condition === Failed) {
+                    evaluation.within(i)
+                    evaluation.within(name)
+                    if (waiting.note(evaluation)) continue
+                    return Failed
+                }
                 if (condition != expected) return false
             }
             return true
         }
         val ifs = all("if", expected = true)
-        if (ifs != true) ifs else all("unless", expected = false)
+        when {
+            ifs != true -> ifs
+            else -> all("unless", expected = false).let { if (it == true) waiting.failure(evaluation) ?: true else it }
+        }
     }
 
     /** `this`: its `value`, unless its `condition` is false, which is a failure (so `either` moves on). */
@@ -74,15 +85,21 @@ public object Keywords {
         ),
     ) { spec ->
         val these = elements(spec)
+        if (these.isEmpty()) return@keyword failed { "No branches" }
+        // The last failure, which points where a fix most often belongs: still the latest if it was the last branch,
+        // otherwise kept, since the branches after it may fail and recover inside.
         var lastFailed = false
+        var kept: Snapshot? = null
         for (i in these.indices) {
-            lastFailed = false
             // Each candidate is computed only when it is reached, so a later one may fail without failing this.
             val candidate = attempt(these[i])
             if (candidate !== Failed) {
                 // A false condition is the usual way a branch declines, so it moves on without failing.
                 val condition = if (candidate.has("condition")) attempt(candidate, "condition") { toBool(it) } else true
-                if (condition == false) continue
+                if (condition == false) {
+                    lastFailed = false
+                    continue
+                }
                 val value = if (condition === Failed) Failed else attempt(candidate, "value")
                 if (value !== Failed) return@keyword value
             }
@@ -90,10 +107,16 @@ public object Keywords {
             // A branch waiting for data might yet succeed, so the choice waits too.
             if (failedLoading()) return@keyword Failed
             lastFailed = true
+            kept = if (i < these.lastIndex) evaluation.snapshot() else null
         }
-        // The last branch's failure is still the latest, and points where a fix most often belongs.
-        if (lastFailed) evaluation.restated("No branch succeeded; the last failed because ")
-        else failed { "No branch succeeded; the last one's condition is false" }
+        when {
+            lastFailed -> evaluation.restated("No branch succeeded; the last failed because ")
+            kept != null -> {
+                evaluation.restore(kept)
+                evaluation.restated("No branch succeeded; the last failed because ")
+            }
+            else -> failed { "No branch's condition is true" }
+        }
     }
 
     /** `exists`: whether its `value` computes without failing. */
@@ -164,11 +187,15 @@ public object Keywords {
     ) { spec ->
         val operation = (spec as? Map<*, *>)?.keys?.singleOrNull() as? String
             ?: return@keyword failed { "Expected one of equal, matching, greater or less but got ${spec.describe()}" }
+        if (operation !in comparisons) return@keyword failed { "Unknown comparison $operation" }.let { evaluation.within(operation) }
         val operands = spec[operation]
         val left = attempt(operands, "first_operand")
-        if (left === Failed) return@keyword evaluation.within(operation)
+        // A first operand that is loading doesn't stop the second being read, to find what that waits for too.
+        val waiting = Waiting()
+        if (left === Failed && !waiting.note(evaluation)) return@keyword evaluation.within(operation)
         val right = attempt(operands, "second_operand")
         if (right === Failed) return@keyword evaluation.within(operation)
+        if (left === Failed) return@keyword waiting.failure(evaluation)?.let { evaluation.within(operation) }
         val not = if (operands.has("not")) attempt(operands, "not") { toBool(it) } else false
         if (not === Failed) return@keyword evaluation.within(operation)
         val answer: Any = when (operation) {
@@ -183,10 +210,12 @@ public object Keywords {
                 if (order == null) failed { "Cannot tell which of ${left.describe()} and ${right.describe()} is $operation" }
                 else if (operation == "greater") order > 0 else order < 0
             }
-            else -> return@keyword failed { "Unknown comparison $operation" }
+            else -> error("Unreachable: $operation")
         }
         if (answer === Failed) evaluation.within(operation) else answer != not
     }
+
+    private val comparisons = setOf("equal", "matching", "greater", "less")
 
     /** `map`: copies values computed from `src` into `dst` (which defaults to `src`) at the given key paths. */
     public val map: Keyword = keyword(
@@ -217,12 +246,19 @@ public object Keywords {
     ) { spec ->
         val array = list(spec, "array")
         val out = ArrayList<Any?>()
+        // An element whose predicate is loading doesn't stop the others, so that one evaluation finds every value
+        // they wait for. The answer is loading all the same.
+        val waiting = Waiting()
         for (i in array.indices) {
             val keep = with(element = array[i]).attempt(spec, "predicate") { toBool(it) }
-            if (keep === Failed) return@keyword evaluation.within(i)
+            if (keep === Failed) {
+                evaluation.within(i)
+                if (waiting.note(evaluation)) continue
+                return@keyword Failed
+            }
             if (keep == true) out += array[i]
         }
-        out
+        waiting.failure(evaluation) ?: out
     }
 
     /** `array_map`: each element of `over` with `copy` applied as `map` does, into the element or a new map; optionally flattened. */
@@ -243,12 +279,20 @@ public object Keywords {
             // What doesn't depend on the element (the list of copies, and key paths written out in full) is read
             // once, rather than once per element.
             val plan = plan(spec.field("copy"))
+            val waiting = Waiting()
             array = array.mapIndexed { i, element ->
                 val into = if (intoSelf) element else emptyMap<String, Any?>()
-                within(i) {
-                    with(element = element).field(spec, "copy") { if (plan != null) copying(plan, into) else copying(it, into) }
+                try {
+                    within(i) {
+                        with(element = element).field(spec, "copy") { if (plan != null) copying(plan, into) else copying(it, into) }
+                    }
+                } catch (e: Unwind) {
+                    // Carries on past an element that is loading, as array_filter does.
+                    if (!waiting.note(evaluation)) throw e
+                    null
                 }
             }
+            if (waiting.failure(evaluation) != null) throw evaluation.unwind
         }
         if (bool(spec, "flattened", false)) array.flatMap { it as? List<*> ?: listOf(it) } else array
     }
@@ -398,10 +442,17 @@ public object Keywords {
         } else field(spec, "by") { by ->
             // Grouped by a hash of each value, so that many groups stay cheap.
             val groups = LinkedHashMap<Any?, Pair<Any?, MutableList<Any?>>>()
+            val waiting = Waiting()
             for (i in array.indices) {
-                val index = within(i) { with(element = array[i]).value(by, "value") }
+                val index = with(element = array[i]).attempt(by, "value")
+                if (index === Failed) {
+                    evaluation.within(i)
+                    if (waiting.note(evaluation)) continue
+                    throw evaluation.unwind
+                }
                 groups.getOrPut(index.jsonKey()) { index to mutableListOf() }.second += array[i]
             }
+            if (waiting.failure(evaluation) != null) throw evaluation.unwind
             val descending = if (by.has("order")) field(by, "order") { order(string(it)) } else false
             groups.values.sortedWith { a, b -> inOrder(a.first, b.first, descending) }.map { it.second }
         }
@@ -520,14 +571,20 @@ private fun Context.overflow(name: String): Overflow = when (name) {
 private fun Context.copying(copies: Any?, into: Any?): Any? {
     val owned = Owned(this)
     var dst = into
+    val waiting = Waiting()
     for ((i, copy) in list(copies) { map(it) }.withIndex()) {
-        within(i) {
-            val value = value(copy, "value")
-            val path = list(copy, "to")
-            // An empty path replaces the whole value.
-            dst = if (path.isEmpty()) value else owned.setting(dst, path, 0, value)
+        try {
+            within(i) {
+                val value = value(copy, "value")
+                val path = list(copy, "to")
+                // An empty path replaces the whole value.
+                dst = if (path.isEmpty()) value else owned.setting(dst, path, 0, value)
+            }
+        } catch (e: Unwind) {
+            if (!waiting.note(evaluation)) throw e
         }
     }
+    if (waiting.failure(evaluation) != null) throw evaluation.unwind
     return dst
 }
 
@@ -551,14 +608,21 @@ private fun Any?.isExpression(): Boolean = this is Map<*, *> && Compute.RETURNS 
 private fun Context.copying(plan: List<Copy>, into: Any?): Any? {
     val owned = Owned(this)
     var dst = into
+    val waiting = Waiting()
     for (i in plan.indices) {
         val copy = plan[i]
-        within(i) {
-            val value = value(copy.spec, "value")
-            val path = copy.path ?: list(copy.spec, "to")
-            dst = if (path.isEmpty()) value else owned.setting(dst, path, 0, value)
+        try {
+            within(i) {
+                val value = value(copy.spec, "value")
+                val path = copy.path ?: list(copy.spec, "to")
+                dst = if (path.isEmpty()) value else owned.setting(dst, path, 0, value)
+            }
+        } catch (e: Unwind) {
+            // Carries on past a copy that is loading, to find what the others wait for.
+            if (!waiting.note(evaluation)) throw e
         }
     }
+    if (waiting.failure(evaluation) != null) throw evaluation.unwind
     return dst
 }
 
@@ -696,7 +760,8 @@ internal fun Any?.whyMissing(path: List<*>): String {
     for (key in path) {
         val next = value.lookup(listOf(key))
         if (next === Missing) return when (key) {
-            is String, is Number -> if (key is Number && key.toIntOrNull() == null) "Bad index $key" else "No value at $key in ${value.describe()}"
+            is String -> "No value at $key in ${value.describe()}"
+            is Number -> key.toIntOrNull()?.let { "No value at $it in ${value.describe()}" } ?: "Bad index $key"
             else -> "Bad key $key"
         }
         value = next
