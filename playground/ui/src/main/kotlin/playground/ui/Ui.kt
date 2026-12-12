@@ -97,6 +97,9 @@ private val genreColours = App.genres.withIndex().associate { (i, genre) -> genr
 
 private const val ITEMS = 5_000
 
+/** A tapped component: its route, and others that explain it, each with a label. */
+private class Tap(val title: String, val route: String, val related: List<Pair<String, String>>)
+
 /** One change and how long each watched route took to show it. */
 private class Change(val label: String, val at: Long) {
     val arrived = mutableStateListOf<Pair<String, Long>>()
@@ -108,6 +111,19 @@ private class State(val lab: Lab) {
     var coldStart by mutableStateOf<Long?>(null)
     val log = mutableStateListOf<Change>()
     var busy by mutableStateOf<String?>(null)
+
+    /** The route of the component last tapped, to show what the store holds there. */
+    var tapped by mutableStateOf<Tap?>(null)
+
+    /** The stored expression the Content tab is editing. */
+    var editing by mutableStateOf(App.content.keys.first())
+
+    fun tap(title: String, route: String, vararg related: Pair<String, String>) {
+        tapped = Tap(title, route, related.toList())
+    }
+
+    /** What the store holds at [path], before anything is computed: data, or an expression. */
+    fun raw(path: String): Any? = model(path) ?: App.content[path]
     var result by mutableStateOf<String?>(null)
     val random = Random(System.nanoTime())
 
@@ -281,7 +297,7 @@ private fun Home(state: State) {
         Text("Built entirely by expressions stored in the store, several layers above the data.", color = Dim, fontSize = 12.sp)
         Spacer(Modifier.height(12.dp))
         when (val b = banner.first) {
-            is Computed.Value -> (b.value as? Map<*, *>)?.let { Banner(it, banner.second) }
+            is Computed.Value -> (b.value as? Map<*, *>)?.let { Banner(it, banner.second) { state.tap("Banner", "screens.home.banner", "whether the user is premium" to "derived.isPremium", "the flag" to "config.flags.upsell") } }
             else -> Status(b)
         }
         when (val r = rails.first) {
@@ -314,10 +330,11 @@ private fun flash(key: Any?): Float {
 }
 
 @Composable
-private fun Banner(banner: Map<*, *>, key: Any?) {
+private fun Banner(banner: Map<*, *>, key: Any?, onTap: () -> Unit) {
     val glow = flash(banner)
     Box(
         Modifier.fillMaxWidth().padding(bottom = 16.dp)
+            .clickable(onClick = onTap)
             .background(Brush.horizontalGradient(listOf(Color(0xFF6D4AFF), Color(0xFFFF7A59))), RoundedCornerShape(12.dp))
             .border(2.dp, Color.White.copy(alpha = glow), RoundedCornerShape(12.dp))
             .padding(20.dp),
@@ -338,7 +355,9 @@ private fun Rail(state: State, rail: Map<*, *>) {
             .border(1.dp, Color(0xFF8AB4FF).copy(alpha = glow), RoundedCornerShape(10.dp))
             .padding(6.dp),
     ) {
-        Row(verticalAlignment = Alignment.Bottom) {
+        Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.clickable {
+            state.tap("Rail: ${rail["title"]}", "derived.${rail["id"]}", "where the rails are put together" to "screens.home.rails", "what it filters" to "derived.entitled")
+        }) {
             Text(rail["title"].toString(), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(8.dp))
             Text("derived.${rail["id"]} · ${items.size}", color = Dim, fontFamily = Mono, fontSize = 11.sp)
@@ -355,8 +374,10 @@ private fun Card(state: State, item: Map<*, *>) {
     val genre = item["genre"].toString()
     val colour = genreColours[genre] ?: Dim
     val progress = (state.model("user.history.${item["id"]}") as? Map<*, *>)?.get("progress") as? Number
+    val id = item["id"].toString()
     Box(
         Modifier.size(width = 128.dp, height = 168.dp)
+            .clickable { state.tap(item["title"].toString(), "catalog.items.${id.drop(1).toInt()}", "the user's history of it" to "user.history.$id") }
             .background(Brush.verticalGradient(listOf(colour, colour.copy(alpha = 0.25f))), RoundedCornerShape(8.dp))
             .padding(8.dp),
     ) {
@@ -379,13 +400,18 @@ private fun Card(state: State, item: Map<*, *>) {
 @Composable
 private fun Inside(state: State) {
     var tab by remember { mutableIntStateOf(0) }
+    LaunchedEffect(state.tapped) { if (state.tapped != null) tab = 2 }
     Column(Modifier.fillMaxSize()) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for ((i, name) in listOf("Live", "Content").withIndex()) {
+            for ((i, name) in listOf("Live", "Content", "Tapped").withIndex()) {
                 FilterChip(selected = tab == i, onClick = { tab = i }, label = { Text(name) })
             }
         }
-        if (tab == 0) Live(state) else Content(state)
+        when (tab) {
+            0 -> Live(state)
+            1 -> Content(state)
+            else -> Tapped(state) { route -> state.editing = route; tab = 1 }
+        }
     }
 }
 
@@ -437,7 +463,7 @@ private fun Live(state: State) {
         Heading("analytics.home")
         val analytics by lab.latest.getValue("analytics.home").collectAsState()
         val value = (analytics.first as? Computed.Value)?.value
-        Text(value.pretty(), fontFamily = Mono, fontSize = 12.sp, color = Color(0xFFCFD6E4), modifier = Modifier.border(flash(value).let { 1.dp }, Color(0xFF8AB4FF).copy(alpha = flash(value)), RoundedCornerShape(6.dp)).padding(8.dp))
+        Text(value.pretty(), fontFamily = Mono, fontSize = 12.sp, color = Color(0xFFCFD6E4), modifier = Modifier.clickable { state.tap("Analytics", "analytics.home") }.border(flash(value).let { 1.dp }, Color(0xFF8AB4FF).copy(alpha = flash(value)), RoundedCornerShape(6.dp)).padding(8.dp))
     }
 }
 
@@ -465,7 +491,7 @@ private fun Derived(state: State, path: String) {
         null -> "…"
     }
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp).background(Color(0xFF8AB4FF).copy(alpha = 0.18f * glow), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
+        Modifier.fillMaxWidth().padding(vertical = 2.dp).clickable { state.tap(path, path) }.background(Color(0xFF8AB4FF).copy(alpha = 0.18f * glow), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(path, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.weight(1f))
@@ -479,7 +505,7 @@ private fun Derived(state: State, path: String) {
 @Composable
 private fun Content(state: State) {
     val scope = rememberCoroutineScope()
-    var selected by remember { mutableStateOf(App.content.keys.first()) }
+    var selected by remember(state.editing) { mutableStateOf(state.editing) }
     var text by remember(selected) { mutableStateOf((state.model(selected) ?: App.content[selected]).pretty()) }
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize()) {
@@ -507,4 +533,58 @@ private fun Content(state: State) {
             }) { Text("Restore original") }
         }
     }
+}
+
+// Tapped: what the store holds behind a component, before anything is computed.
+
+@Composable
+private fun Tapped(state: State, edit: (String) -> Unit) {
+    val tap = state.tapped
+    if (tap == null) {
+        Text("Tap a banner, a rail's title, a card, the analytics or a shared value to see what the store holds behind it.", color = Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp))
+        return
+    }
+    Column(Modifier.verticalScroll(rememberScrollState())) {
+        Text(tap.title, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+        Stored(state, tap.route, edit)
+        for ((label, route) in tap.related) {
+            HorizontalDivider(Modifier.padding(vertical = 12.dp), color = Line)
+            Text(label, color = Dim, fontSize = 12.sp)
+            Stored(state, route, edit)
+        }
+    }
+}
+
+/** The raw value at [route] and, when it is an expression, what it computes to now. */
+@Composable
+private fun Stored(state: State, route: String, edit: (String) -> Unit) {
+    @Suppress("UNUSED_EXPRESSION") state.version // follows every change
+    val raw = state.raw(route)
+    val expression = raw is Map<*, *> && "{returns}" in raw
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(route, fontFamily = Mono, fontSize = 13.sp, color = Color(0xFF8AB4FF), modifier = Modifier.weight(1f))
+        if (route in App.content) OutlinedButton(onClick = { edit(route) }) { Text("Edit") }
+    }
+    Heading(if (expression) "In the store: an expression" else "In the store")
+    Code(raw?.pretty() ?: "nothing")
+    if (expression) {
+        var computed by remember(route) { mutableStateOf<Computed?>(null) }
+        LaunchedEffect(route) { state.lab.reactive.stream(from(route)).collect { computed = it } }
+        Heading("Computes to, live")
+        Code(when (val c = computed) {
+            is Computed.Value -> c.value.pretty().let { if (it.length > 3_000) it.take(3_000) + "\n…" else it }
+            is Computed.Loading -> "loading: ${c.exception.message}"
+            is Computed.Failed -> "failed: ${c.exception.message}"
+            null -> "…"
+        }, flash(computed))
+    }
+}
+
+@Composable
+private fun Code(text: String, glow: Float = 0f) {
+    Text(
+        text, fontFamily = Mono, fontSize = 12.sp, color = Color(0xFFCFD6E4),
+        modifier = Modifier.fillMaxWidth().background(Ink, RoundedCornerShape(6.dp))
+            .border(1.dp, Color(0xFF8AB4FF).copy(alpha = glow), RoundedCornerShape(6.dp)).padding(10.dp),
+    )
 }
