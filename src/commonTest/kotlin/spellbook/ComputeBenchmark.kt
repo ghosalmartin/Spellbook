@@ -1,6 +1,7 @@
 package spellbook
 
 import kotlin.test.Test
+import kotlin.time.TimeSource
 
 /** Rough timings of typical workloads. Run with BENCHMARK=true in the environment; skipped otherwise. */
 internal class ComputeBenchmark {
@@ -53,15 +54,19 @@ internal class ComputeBenchmark {
 
     @Test
     fun benchmark() {
-        if (System.getenv("BENCHMARK") != "true") return
+        if (!benchmarking()) return
         val engine = Compute()
         for ((name, case) in cases) {
             repeat(2_000) { engine.compute(case) } // warm up
             var n = 0
-            val start = System.nanoTime()
-            while (System.nanoTime() - start < 1_000_000_000L) { engine.compute(case); n++ }
-            val ns = (System.nanoTime() - start) / n
-            println("BENCH %-28s %10.2f µs/op".format(name, ns / 1000.0))
+            val start = TimeSource.Monotonic.markNow()
+            while (start.elapsedNow().inWholeMilliseconds < 1_000) { engine.compute(case); n++ }
+            val us = start.elapsedNow().inWholeNanoseconds / n / 1000.0
+            val rounded = (kotlin.math.round(us * 100) / 100).toString()
+            println("BENCH ${name.padEnd(28)} ${rounded.padStart(10)} µs/op")
         }
     }
 }
+
+/** Whether BENCHMARK=true is set in the environment. */
+internal expect fun benchmarking(): Boolean

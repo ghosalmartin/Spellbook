@@ -17,7 +17,11 @@ kotlin {
     jvm()
     iosArm64()
     iosSimulatorArm64()
-    macosArm64()
+    macosArm64 {
+        // An optimised test binary for the benchmark, which the debug test build would misrepresent:
+        // BENCHMARK=true build/bin/macosArm64/benchReleaseTest/bench.kexe --ktest_filter='*Benchmark*'
+        binaries.test("bench", listOf(org.jetbrains.kotlin.gradle.plugin.mpp.NativeBuildType.RELEASE))
+    }
 
     compilerOptions {
         // ComputeException is an expect class, so that the JVM can skip its stack trace.

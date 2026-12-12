@@ -273,15 +273,25 @@ val greet = Keyword { spec -> "Hello, ${string(spec, "name")}" }
 Compute(Compute.standard + ("greet" to greet))
 ```
 
-Read fields by name, as `string(spec, "name")` does, so that a failure says which field it came from. `Signature` and `keyword(signature) { … }` add your keyword to the schema and the reference.
+Read fields by name, as `string(spec, "name")` does, so that a failure says which field it came from. Fail with `fail("why")`, recover with `orElse({ … }, { … })`, and don't catch exceptions around readers: failures travel as an internal signal, not a `ComputeException`. `Signature` and `keyword(signature) { … }` add your keyword to the schema and the reference.
+
+A keyword whose value hasn't arrived yet, such as data still on its way, calls `loading("what")`. A `default` applies, so content can show a placeholder, but `exists`, `count` and `either` don't decide anything on a value that is loading: they pass it on, and the caller sees `ComputeException.loading`, so it knows to compute again once the value arrives.
 
 Evaluation is synchronous and pure, and a `Compute` can be shared between threads. Keywords that wait on data (`from`, `each`, `http`), need a vocabulary (`language`, `dynamic`) or depend on the platform (`as`, `text`) are not here yet.
 
 ## Performance
 
-On the JVM, a typical visibility rule computes in about 0.15 µs, a five-branch `either` in under 0.1 µs, and filtering, sorting and grouping 1000 items in about 0.2 ms. Run `BENCHMARK=true ./gradlew jvmTest --tests '*ComputeBenchmark*'` to measure on your machine.
+| | JVM | macOS native, release |
+|---|---|---|
+| A visibility rule (`yes` with comparisons) | 0.17 µs | 1.0 µs |
+| A five-branch `either` | 0.11 µs | 0.5 µs |
+| A failure replaced by its `default` | 0.09 µs | 0.4 µs |
+| Filter, sort, slice and group 1000 items | 0.21 ms | 1.0 ms |
+| `exists` on a missing key, over 1000 items | 0.07 ms | 0.4 ms |
 
-A failure costs more than a success, around 1 µs on the JVM, because it is thrown (without a stack trace) and caught by the `default`, `exists`, `count` or `either` that handles it. An `either` branch whose `condition` is false moves on without failing. Native targets record a stack trace for every failure, so they pay more. Prefer conditions to failures where an expression is evaluated many times, such as inside `array_filter`.
+Failing is ordinary control flow (`either` tries branches, `default` replaces failures, `exists` asks whether something fails), so the built-in keywords pass a failure back as a value rather than throwing it: throwing costs microseconds on native targets. A custom keyword's `fail` does throw, but only as far as the keyword's own boundary.
+
+Run `BENCHMARK=true ./gradlew jvmTest --tests '*ComputeBenchmark*'` to measure on the JVM. On a Mac, `./gradlew linkBenchReleaseTestMacosArm64`, then `BENCHMARK=true build/bin/macosArm64/benchReleaseTest/bench.kexe --ktest_filter='*Benchmark*'` measures an optimised native build; the debug build that `macosArm64Test` runs is several times slower.
 
 Expressions nest at most 256 deep (`MAX_DEPTH`), and a key path may index at most 10,000 past the end of a list, so that bad content fails rather than exhausting the stack or memory.
 

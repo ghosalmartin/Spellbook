@@ -173,8 +173,8 @@ class MapTest {
             "copy" to listOf(mapOf("value" to "z", "to" to listOf("detail", "image", "alt"))),
         ))
         val json = compute(z)
-        assertJson("x", json.at(listOf("summary", "name")))
-        assertJson("y", json.at(listOf("detail", "image", "url")))
-        assertJson("z", json.at(listOf("detail", "image", "alt")))
+        assertJson("x", json.lookup(listOf("summary", "name")))
+        assertJson("y", json.lookup(listOf("detail", "image", "url")))
+        assertJson("z", json.lookup(listOf("detail", "image", "alt")))
     }
 }

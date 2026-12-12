@@ -37,26 +37,32 @@ public object Keywords {
         ),
     ) { spec ->
         // Stops at the first condition that decides the answer, so later ones may fail without failing it.
-        fun Context.all(name: String, expected: Boolean): Boolean {
+        fun Context.all(name: String, expected: Boolean): Any? {
             if (!spec.has(name)) return true
-            return field(spec, name) { list ->
-                val conditions = elements(list)
-                for (i in conditions.indices) {
-                    val condition = try { bool(conditions[i]) } catch (e: ComputeException) { throw e.within(i) }
-                    if (condition != expected) return@field false
-                }
-                true
+            val conditions = attempt(spec, name) { it as? List<*> ?: failed { "Expected a list but got ${it.describe()}" } }
+            if (conditions === Failed) return Failed
+            conditions as List<*>
+            for (i in conditions.indices) {
+                val condition = attempt(conditions[i]) { toBool(it) }
+                if (condition === Failed) { evaluation.within(i); return evaluation.within(name) }
+                if (condition != expected) return false
             }
+            return true
         }
-        all("if", expected = true) && all("unless", expected = false)
+        val ifs = all("if", expected = true)
+        if (ifs != true) ifs else all("unless", expected = false)
     }
 
     /** `this`: its `value`, unless its `condition` is false, which is a failure (so `either` moves on). */
     public val `this`: Keyword = keyword(
         Signature("Its `value`, or a failure if its `condition` is false, so that `either` moves on.", thisShape),
     ) { spec ->
-        if (!bool(spec, "condition", true)) fail("Condition is false")
-        value(spec, "value")
+        val condition = if (spec.has("condition")) attempt(spec, "condition") { toBool(it) } else true
+        when (condition) {
+            Failed -> Failed
+            false -> failed { "Condition is false" }
+            else -> attempt(spec, "value")
+        }
     }
 
     /** `either`: the first of a list of `this` specs that succeeds. Each candidate may itself be an expression. */
@@ -68,21 +74,26 @@ public object Keywords {
         ),
     ) { spec ->
         val these = elements(spec)
-        var last: ComputeException? = null
+        var lastFailed = false
         for (i in these.indices) {
-            try {
-                // Each candidate is computed only when it is reached, so a later one may fail without failing this.
-                val candidate = value(these[i])
-                // A false condition is the usual way a branch declines, so it moves on without throwing, which
-                // costs far more than the check.
-                if (!bool(candidate, "condition", true)) continue
-                return@keyword value(candidate, "value")
-            } catch (e: ComputeException) {
-                last = e.within(i)
+            lastFailed = false
+            // Each candidate is computed only when it is reached, so a later one may fail without failing this.
+            val candidate = attempt(these[i])
+            if (candidate !== Failed) {
+                // A false condition is the usual way a branch declines, so it moves on without failing.
+                val condition = if (candidate.has("condition")) attempt(candidate, "condition") { toBool(it) } else true
+                if (condition == false) continue
+                val value = if (condition === Failed) Failed else attempt(candidate, "value")
+                if (value !== Failed) return@keyword value
             }
+            evaluation.path += i
+            // A branch waiting for data might yet succeed, so the choice waits too.
+            if (failedLoading()) return@keyword Failed
+            lastFailed = true
         }
-        // Points at the last branch, which is where a fix most often belongs.
-        throw last?.restated("No branch succeeded; the last failed because ${last.reason}") ?: ComputeException("No branches")
+        // The last branch's failure is still the latest, and points where a fix most often belongs.
+        if (lastFailed) evaluation.restated("No branch succeeded; the last failed because ")
+        else failed { "No branch succeeded; the last one's condition is false" }
     }
 
     /** `exists`: whether its `value` computes without failing. */
@@ -92,7 +103,9 @@ public object Keywords {
             Shape.Fields(optional("value", Shape.Anything, "The value to try.")),
         ),
     ) { spec ->
-        spec.has("value") && try { value(spec, "value"); true } catch (e: ComputeException) { false }
+        if (!spec.has("value")) return@keyword false
+        // A value that is loading may yet exist, so it is passed on.
+        if (attempt(spec, "value") !== Failed) true else if (failedLoading()) Failed else false
     }
 
     /** `count`: the number of elements, entries or characters `of` has, or 0 when it is missing or fails. */
@@ -102,7 +115,8 @@ public object Keywords {
             Shape.Fields(optional("of", Shape.Anything, "What to count.")),
         ),
     ) { spec ->
-        val of = try { value(spec, "of") } catch (e: ComputeException) { return@keyword 0 }
+        val of = attempt(spec, "of")
+        if (of === Failed) return@keyword if (failedLoading()) Failed else 0
         when (of) {
             is List<*> -> of.size
             is Map<*, *> -> of.size
@@ -118,7 +132,10 @@ public object Keywords {
             "Always fails with its `message`, to reach a `default` or the next branch of an `either`.",
             Shape.Fields(required("message", Shape.Text, "Why it failed.")),
         ),
-    ) { spec -> fail(string(spec, "message")) }
+    ) { spec ->
+        val message = attempt(spec, "message") { it as? String ?: failed { "Expected a string but got ${it.describe()}" } }
+        if (message === Failed) Failed else evaluation.failed(message as String, null)
+    }
 
     /** `item`: the value at a key path in the current element. */
     public val item: Keyword = keyword(
@@ -127,9 +144,10 @@ public object Keywords {
             Shape.keyPath(computed = false),
         ),
     ) { spec ->
-        if (!hasElement) fail { "No current element to read ${spec.describe()} from" }
-        val path = spec as? List<*> ?: fail("Expected a key path but got ${spec.describe()}")
-        element.at(path)
+        if (!hasElement) return@keyword failed { "No current element to read ${spec.describe()} from" }
+        val path = spec as? List<*> ?: return@keyword failed { "Expected a key path but got ${spec.describe()}" }
+        val value = element.lookup(path)
+        if (value === Missing) failed { element.whyMissing(path) } else value
     }
 
     /**
@@ -145,27 +163,29 @@ public object Keywords {
         ),
     ) { spec ->
         val operation = (spec as? Map<*, *>)?.keys?.singleOrNull() as? String
-            ?: fail("Expected one of equal, matching, greater or less but got ${spec.describe()}")
-        field(spec, operation) { operands ->
-            val left = value(operands, "first_operand")
-            val right = value(operands, "second_operand")
-            val not = bool(operands, "not", false)
-            val answer = when (operation) {
-                "equal" -> equalJson(left, right)
-                "matching" -> {
-                    if (left !is String || right !is String) fail("Matching needs two strings but got ${left.describe()} and ${right.describe()}")
-                    regex(right).containsMatchIn(left)
-                }
-                "greater", "less" -> {
-                    // A date also compares with a number of seconds since 1970 or an ISO 8601 string. NaN has no order.
-                    val order = compareJson(left, right)
-                        ?: fail("Cannot tell which of ${left.describe()} and ${right.describe()} is $operation")
-                    if (operation == "greater") order > 0 else order < 0
-                }
-                else -> fail("Unknown comparison $operation")
+            ?: return@keyword failed { "Expected one of equal, matching, greater or less but got ${spec.describe()}" }
+        val operands = spec[operation]
+        val left = attempt(operands, "first_operand")
+        if (left === Failed) return@keyword evaluation.within(operation)
+        val right = attempt(operands, "second_operand")
+        if (right === Failed) return@keyword evaluation.within(operation)
+        val not = if (operands.has("not")) attempt(operands, "not") { toBool(it) } else false
+        if (not === Failed) return@keyword evaluation.within(operation)
+        val answer: Any = when (operation) {
+            "equal" -> equalJson(left, right)
+            "matching" ->
+                if (left !is String || right !is String) failed { "Matching needs two strings but got ${left.describe()} and ${right.describe()}" }
+                // A bad regular expression throws, which is rare enough to leave as a throw.
+                else within(operation) { regex(right).containsMatchIn(left) }
+            "greater", "less" -> {
+                // A date also compares with a number of seconds since 1970 or an ISO 8601 string. NaN has no order.
+                val order = compareJson(left, right)
+                if (order == null) failed { "Cannot tell which of ${left.describe()} and ${right.describe()} is $operation" }
+                else if (operation == "greater") order > 0 else order < 0
             }
-            answer != not
+            else -> return@keyword failed { "Unknown comparison $operation" }
         }
+        if (answer === Failed) evaluation.within(operation) else answer != not
     }
 
     /** `map`: copies values computed from `src` into `dst` (which defaults to `src`) at the given key paths. */
@@ -198,8 +218,9 @@ public object Keywords {
         val array = list(spec, "array")
         val out = ArrayList<Any?>()
         for (i in array.indices) {
-            val keep = try { with(element = array[i]).bool(spec, "predicate") } catch (e: ComputeException) { throw e.within(i) }
-            if (keep) out += array[i]
+            val keep = with(element = array[i]).attempt(spec, "predicate") { toBool(it) }
+            if (keep === Failed) return@keyword evaluation.within(i)
+            if (keep == true) out += array[i]
         }
         out
     }
@@ -220,11 +241,7 @@ public object Keywords {
         val intoSelf = bool(spec, "into_self", false)
         if (spec.has("copy")) {
             array = array.mapIndexed { i, element ->
-                try {
-                    with(element = element).field(spec, "copy") { copying(it, into = if (intoSelf) element else emptyMap<String, Any?>()) }
-                } catch (e: ComputeException) {
-                    throw e.within(i)
-                }
+                within(i) { with(element = element).field(spec, "copy") { copying(it, into = if (intoSelf) element else emptyMap<String, Any?>()) } }
             }
         }
         if (bool(spec, "flattened", false)) array.flatMap { it as? List<*> ?: listOf(it) } else array
@@ -264,7 +281,7 @@ public object Keywords {
     ) { spec ->
         val index = int(spec, "index")
         val array = list(spec, "of")
-        (if (bool(spec, "reversed", false)) array.reversed() else array).getOrElse(index) { fail("No element at $index of ${array.describe()}") }
+        (if (bool(spec, "reversed", false)) array.reversed() else array).getOrElse(index) { return@keyword failed { "No element at $index of ${array.describe()}" } }
     }
 
     /** `array_sort`: `array` sorted by each predicate in turn (a `key_path` and an `order`), stable for ties. */
@@ -291,13 +308,11 @@ public object Keywords {
         val array = list(spec, "array")
         if (!spec.has("predicates")) return@keyword array
         val predicates = field(spec, "predicates") { predicates ->
-            val list = predicates as? List<*> ?: fail("Expected a list but got ${predicates.describe()}")
+            val list = predicates as? List<*> ?: fail { "Expected a list but got ${predicates.describe()}" }
             list.mapIndexed { i, predicate ->
-                try {
+                within(i) {
                     val path = if (predicate.has("key_path")) field(predicate, "key_path") { it as? List<*> ?: fail { "Expected a key path but got ${it.describe()}" } } else null
                     path to field(predicate, "order") { order(it) }
-                } catch (e: ComputeException) {
-                    throw e.within(i)
                 }
             }
         }
@@ -370,14 +385,15 @@ public object Keywords {
         val array = list(spec, "array")
         if (spec.has("into")) field(spec, "into") { into ->
             val counts = list(into, "counts") { int(it) }
-            val overflow = if (into.has("overflow")) field(into, "overflow") { Overflow.parse(string(it)) } else Overflow.Trimmed
+            val overflow = if (into.has("overflow")) field(into, "overflow") { overflow(string(it)) } else Overflow.Trimmed
             if (into.has("remainder") && string(into, "remainder") != "trimmed") fail("Unsupported remainder")
+            if (counts.isEmpty() || counts.any { it <= 0 }) fail { "Group counts must be positive: $counts" }
             array.grouped(counts, overflow)
         } else field(spec, "by") { by ->
             // Grouped by a hash of each value, so that many groups stay cheap.
             val groups = LinkedHashMap<Any?, Pair<Any?, MutableList<Any?>>>()
             for (i in array.indices) {
-                val index = try { with(element = array[i]).value(by, "value") } catch (e: ComputeException) { throw e.within(i) }
+                val index = within(i) { with(element = array[i]).value(by, "value") }
                 groups.getOrPut(index.jsonKey()) { index to mutableListOf() }.second += array[i]
             }
             val descending = if (by.has("order")) field(by, "order") { order(string(it)) } else false
@@ -476,10 +492,17 @@ public object Keywords {
     )
 }
 
-private fun order(name: Any?): Boolean = when (name) {
+private fun Context.order(name: Any?): Boolean = when (name) {
     "ascending" -> false
     "descending" -> true
-    else -> fail("Expected ascending or descending but got ${name.describe()}")
+    else -> fail { "Expected ascending or descending but got ${name.describe()}" }
+}
+
+private fun Context.overflow(name: String): Overflow = when (name) {
+    "trimmed" -> Overflow.Trimmed
+    "grouped" -> Overflow.Grouped
+    "patterned" -> Overflow.Patterned
+    else -> fail { "Unknown overflow $name" }
 }
 
 /**
@@ -489,16 +512,14 @@ private fun order(name: Any?): Boolean = when (name) {
  * that, so several copies into one object don't each copy it again. Input data is never mutated.
  */
 private fun Context.copying(copies: Any?, into: Any?): Any? {
-    val owned = Owned()
+    val owned = Owned(this)
     var dst = into
     for ((i, copy) in list(copies) { map(it) }.withIndex()) {
-        try {
+        within(i) {
             val value = value(copy, "value")
             val path = list(copy, "to")
             // An empty path replaces the whole value.
             dst = if (path.isEmpty()) value else owned.setting(dst, path, 0, value)
-        } catch (e: ComputeException) {
-            throw e.within(i)
         }
     }
     return dst
@@ -508,7 +529,7 @@ private fun Context.copying(copies: Any?, into: Any?): Any? {
 internal const val MAX_PADDING: Int = 10_000
 
 /** The containers one `copying` created, which it may therefore mutate. Few enough to search by identity. */
-private class Owned {
+private class Owned(private val context: Context) {
     private val containers = ArrayList<Any>(4)
 
     private fun mine(c: Any?) = c != null && containers.any { it === c }
@@ -535,8 +556,8 @@ private class Owned {
      */
     fun setting(target: Any?, path: List<*>, i: Int, value: Any?): Any? {
         if (i == path.size) return when (target) {
-            is Map<*, *> -> value as? Map<*, *> ?: fail("Cannot set ${target.describe()} to ${value.describe()}")
-            is List<*> -> value as? List<*> ?: fail("Cannot set ${target.describe()} to ${value.describe()}")
+            is Map<*, *> -> value as? Map<*, *> ?: context.fail("Cannot set ${target.describe()} to ${value.describe()}")
+            is List<*> -> value as? List<*> ?: context.fail("Cannot set ${target.describe()} to ${value.describe()}")
             else -> value
         }
         val key = path[i]
@@ -544,8 +565,8 @@ private class Owned {
             is Map<*, *> -> {
                 val name = when (key) {
                     is String -> key
-                    is Number -> (key.toIntOrNull() ?: fail("Bad index $key")).toString()
-                    else -> fail("Bad key $key")
+                    is Number -> (key.toIntOrNull() ?: context.fail("Bad index $key")).toString()
+                    else -> context.fail("Bad key $key")
                 }
                 val map = map(target)
                 map[name] = descending(map[name], path, i + 1, value)
@@ -554,18 +575,18 @@ private class Owned {
             is List<*> -> {
                 if (key !is Number) {
                     // A string key on a list replaces the whole list, but only at the end of the path.
-                    if (i < path.size - 1) fail { "Cannot read $key of ${target.describe()}" }
-                    return value as? List<*> ?: fail { "Cannot set ${target.describe()} to ${value.describe()}" }
+                    if (i < path.size - 1) context.fail { "Cannot read $key of ${target.describe()}" }
+                    return value as? List<*> ?: context.fail { "Cannot set ${target.describe()} to ${value.describe()}" }
                 }
-                val index = key.toIntOrNull()?.takeIf { it >= 0 } ?: fail { "Bad index $key" }
-                if (index > target.size + MAX_PADDING) fail { "Index $index is more than $MAX_PADDING past the end of ${target.describe()}" }
+                val index = key.toIntOrNull()?.takeIf { it >= 0 } ?: context.fail { "Bad index $key" }
+                if (index > target.size + MAX_PADDING) context.fail { "Index $index is more than $MAX_PADDING past the end of ${target.describe()}" }
                 val list = list(target)
                 while (list.size <= index) list += null
                 list[index] = descending(list[index], path, i + 1, value)
                 list
             }
             else -> if (target.jsonCount() == 0) descending(target, path, i, value)
-                else fail { "Cannot set ${path.drop(i)} inside ${target.describe()}" }
+                else context.fail { "Cannot set ${path.drop(i)} inside ${target.describe()}" }
         }
     }
 
@@ -577,7 +598,7 @@ private class Owned {
 }
 
 /** A sort key: the value at [path], or [Missing] when there is none. */
-private fun Any?.keyAt(path: List<*>?): Any? = if (path == null) this else try { at(path) } catch (e: ComputeException) { Missing }
+private fun Any?.keyAt(path: List<*>?): Any? = if (path == null) this else lookup(path)
 
 /** Orders two sort keys by [totalOrder]; missing keys go last in either direction. */
 private fun inOrder(a: Any?, b: Any?, descending: Boolean): Int {
@@ -586,22 +607,10 @@ private fun inOrder(a: Any?, b: Any?, descending: Boolean): Int {
     return if (descending) -order else order
 }
 
-internal enum class Overflow {
-    Trimmed, Grouped, Patterned;
-
-    companion object {
-        fun parse(name: String): Overflow = when (name) {
-            "trimmed" -> Trimmed
-            "grouped" -> Grouped
-            "patterned" -> Patterned
-            else -> fail("Unknown overflow $name")
-        }
-    }
-}
+internal enum class Overflow { Trimmed, Grouped, Patterned }
 
 /** Splits into groups of [counts]; a last group that would be short is dropped. */
 internal fun <T> List<T>.grouped(counts: List<Int>, overflow: Overflow): List<List<T>> {
-    if (counts.isEmpty() || counts.any { it <= 0 }) fail("Group counts must be positive: $counts")
     val groups = mutableListOf<List<T>>()
     var start = 0
     var i = 0
@@ -622,22 +631,40 @@ internal fun <T> List<T>.grouped(counts: List<Int>, overflow: Overflow): List<Li
     return groups
 }
 
-/** The value at a key path of string keys (into maps) and integer indices (into lists). */
-internal fun Any?.at(path: List<*>): Any? = path.fold(this) { value, key ->
-    when (key) {
-        is String -> {
-            val map = value as? Map<*, *>
-            if (map == null || key !in map) fail("No value at $key in ${value.describe()}")
-            map[key]
+/** The value at a key path of string keys (into maps) and integer indices (into lists), or [Missing]. */
+internal fun Any?.lookup(path: List<*>): Any? {
+    var value = this
+    for (key in path) {
+        value = when (key) {
+            is String -> {
+                val map = value as? Map<*, *> ?: return Missing
+                if (key !in map) return Missing
+                map[key]
+            }
+            is Number -> {
+                val list = value as? List<*> ?: return Missing
+                val index = key.toIntOrNull() ?: return Missing
+                if (index !in list.indices) return Missing
+                list[index]
+            }
+            else -> return Missing
         }
-        is Number -> {
-            val index = key.toIntOrNull() ?: fail("Bad index $key")
-            val list = value as? List<*>
-            if (list == null || index !in list.indices) fail("No value at $index in ${value.describe()}")
-            list[index]
-        }
-        else -> fail("Bad key $key")
     }
+    return value
+}
+
+/** Why [lookup] found nothing at [path], worked out only when a failure's reason is read. */
+internal fun Any?.whyMissing(path: List<*>): String {
+    var value = this
+    for (key in path) {
+        val next = value.lookup(listOf(key))
+        if (next === Missing) return when (key) {
+            is String, is Number -> if (key is Number && key.toIntOrNull() == null) "Bad index $key" else "No value at $key in ${value.describe()}"
+            else -> "Bad key $key"
+        }
+        value = next
+    }
+    return "No value at $path"
 }
 
 /** The size of a collection or string, 0 for null and 1 for any other leaf. */
