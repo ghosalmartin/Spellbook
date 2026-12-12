@@ -2,6 +2,7 @@ name: Tests
 
 on:
   push:
+    branches: [ main ]
   pull_request:
     branches: [ main ]
 
@@ -12,33 +13,41 @@ jobs:
   jvm:
     runs-on: ubuntu-latest
     steps:
-      # actions/checkout can't fetch a SHA-256 repository, so check out with git itself.
+      # actions/checkout can't fetch a SHA-256 repository, so check out with git itself. The token goes in a header
+      # for this one command, so it isn't left in .git/config for the build to read.
       - name: Check out
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          TOKEN: ${{ github.token }}
         run: |
           git init --object-format=sha256 .
-          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          git fetch --depth 1 origin "${{ github.sha }}"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch --depth 1 "https://github.com/$REPOSITORY.git" "$COMMIT"
           git checkout --detach FETCH_HEAD
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: ./gradlew jvmTest
 
   apple:
     runs-on: macos-latest
     steps:
-      # actions/checkout can't fetch a SHA-256 repository, so check out with git itself.
       - name: Check out
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          TOKEN: ${{ github.token }}
         run: |
           git init --object-format=sha256 .
-          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          git fetch --depth 1 origin "${{ github.sha }}"
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch --depth 1 "https://github.com/$REPOSITORY.git" "$COMMIT"
           git checkout --detach FETCH_HEAD
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew macosArm64Test compileKotlinIosArm64 compileKotlinIosSimulatorArm64 compileKotlinJvm
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: ./gradlew macosArm64Test compileKotlinIosArm64 compileKotlinIosSimulatorArm64
