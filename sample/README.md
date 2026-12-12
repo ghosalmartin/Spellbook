@@ -1,7 +1,8 @@
-# Sample: an app that is mostly data
+# Sample: an app that is all content
 
-A streaming app for Android, iOS and desktop. Everything that makes it *this* app is data; the code is a framework
-that could draw any app described the same way.
+A streaming app for Android, iOS and desktop. Everything that makes it *this* app is content: components, screens,
+layout, colours and actions, with a different UX for each platform. The code is a framework that could draw any app
+described the same way. It is a cut-down version of that framework, to try the idea and see how it performs.
 
 ```
 content/      the app, as JSON, one file per route: every component, screen, layout, colour, list and action
@@ -18,6 +19,22 @@ A few primitives, which lay out and paint and know nothing of any app: `box`, `r
 `progress`, `field`, `crossfade`, and `list`, which is lazy: a LazyColumn, LazyRow or lazy grid. Each takes generic
 values: sizes, colours, gradients, corners, padding, insets, and `onTap`, an action.
 
+### Primitives
+
+| Type | Draws | Its own values |
+|---|---|---|
+| `box` | `children` on top of each other | `contentAlign` |
+| `column`, `row` | `children` in a line | `spacing`, `arrange`, `align`, `scroll` |
+| `list` | `items`, lazily: as a LazyColumn, a LazyRow or a lazy grid | `direction`, `each`, `onItemTap`, `columns` or `minWidth`, `itemWidth`, `itemHeight`, `itemAspect`, `spacing`, `contentPadding` |
+| `text` | `text`, or a list of parts joined, `{"percent": 0.5}` among them | `size`, `weight`, `color`, `maxLines`, `uppercase`, `spacing`, `textAlign` |
+| `spacer` | space | `size`, or `weight` |
+| `progress` | a bar | `value`, `color`, `track` |
+| `field` | a text input | `placeholder`, `text`, `onChange`, performed with the text as `item` |
+| `crossfade` | `child`, fading when `key` changes | |
+
+All of them take `width`, `height`, `fill`, `aspect`, `weight`, `align`, `margin`, `padding`, `background`,
+`gradient`, `corners`, `border`, `alpha`, `insets`, `onTap` and `inspect`.
+
 ## What content says
 
 - **Components are templates.** Any type that isn't a primitive is a component whose template is in content, at
@@ -27,6 +44,17 @@ values: sizes, colours, gradients, corners, padding, insets, and `onTap`, an act
 - **Each platform has its own UX, in data.** `ux.desktop.app` puts the tabs in a sidebar and `ux.common.app` puts
   them at the bottom; `ux.ios.tabs`, `ux.ios.poster` and `ux.ios.screen` look like iOS; `ux.desktop.poster` is
   landscape. The screens are the same components on every platform, drawn as each platform's templates say.
+  For instance, a banner, from `content/ux.common.banner.json`, shortened:
+  ```json
+  {"{returns}": {"object": {
+    "type": "box", "corners": 16, "padding": 20,
+    "onTap": {"{returns}": {"item": ["onTap"]}},
+    "children": {"{returns}": {"list": [{"{returns}": {"object": {
+      "type": "text", "size": 22, "weight": "bold", "text": {"{returns}": {"item": ["title"]}}
+    }}}]}}
+  }}}
+  ```
+  and a screen uses it as `{"type": "banner", "title": "Go premium", "onTap": {"do": [{"tab": "profile"}]}}`.
 - **Screens are components.** `ux.common.home`, `detail`, `search` and `profile`. Which shows is `session.screen`.
 - **Actions are data.** A component's `onTap`, or a list's `onItemTap`, is a plain map, kept as it is until tapped:
   ```json
@@ -35,6 +63,19 @@ values: sizes, colours, gradients, corners, padding, insets, and `onTap`, an act
   Routes and values are computed when it is tapped, with what was tapped as `item`; `push`, `back` and `tab` move
   between screens, kept in `session.tab`, `session.stack` and `session.screen`.
 - **The theme is data.** `theme` holds the colours, a pair for each genre among them.
+
+## Performance
+
+First numbers, on a Pixel 8 Pro at 120 Hz, in a debug build, flinging through the `stress-rails` push:
+
+| | |
+|---|---|
+| A new component's wait for its first result | 9 ms on average, 12 ms at worst |
+| Frame time, median | 5 ms |
+| Frame time, 90th, 95th and 99th percentile | 19 ms, 29 ms, 44 ms |
+| Janky frames | 5.8% |
+
+Debug builds aren't optimised; a release build is the measure that counts, and comes next.
 
 ## Running it
 
