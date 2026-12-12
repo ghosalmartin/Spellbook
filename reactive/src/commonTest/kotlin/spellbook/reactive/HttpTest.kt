@@ -233,6 +233,22 @@ class HttpTest {
     }
 
     @Test
+    fun `read json parses a body whatever its type says, and read text never does`() = runTest {
+        fun read(url: String, how: String) = returns("http", mapOf("request" to mapOf("url" to url, "read" to how)), null)
+        val untyped = collecting(read("https://api.test/untyped", "json"))
+        then { http.respond("https://api.test/untyped", """{"parsed": true}""", type = null) }
+        assertEquals(mapOf("parsed" to true), untyped.last().value()["body"])
+
+        val text = collecting(read("https://api.test/typed", "text"))
+        then { http.respond("https://api.test/typed", """{"parsed": false}""") }
+        assertEquals("""{"parsed": false}""", text.last().value()["body"])
+
+        val plain = collecting(get("https://api.test/plain"))
+        then { http.respond("https://api.test/plain", """{"a": 1}""", type = null) }
+        assertEquals("""{"a": 1}""", plain.last().value()["body"], "auto reads a body without a type as text")
+    }
+
+    @Test
     fun `without an Http http fails and says why`() = runTest {
         val failed = assertIs<Computed.Failed>(collecting(get("https://api.test/x"), reactive(client = null)).last())
         assertTrue("No Http was given" in failed.exception.message, failed.exception.message)

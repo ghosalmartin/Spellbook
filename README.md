@@ -797,7 +797,7 @@ val reactive = Reactive(
 }
 ```
 
-Only `request.url` is required, and every field may be an expression. The method is `GET` unless given. A `body` that is text is sent as it is; any other value is sent as JSON, with `Content-Type: application/json` unless a header says otherwise. `timeout` is in seconds. `cache.policy` is one of the Fetch standard's: `default`, `no_store`, `reload`, `no_cache`, `force_cache` or `only_if_cached`, for the client to map onto its own cache.
+Only `request.url` is required, and every field may be an expression. The method is `GET` unless given. A `body` that is text is sent as it is; any other value is sent as JSON, with `Content-Type: application/json` unless a header says otherwise. `timeout` is in seconds. `cache.policy` is one of the Fetch standard's: `default`, `no_store`, `reload`, `no_cache`, `force_cache` or `only_if_cached`, for the client to map onto its own cache. `read` says how to read the response's body: `auto`, the default, as JSON when its Content-Type says so; `json`, whatever it says, for servers that don't say; or `text`.
 
 The value is the response:
 

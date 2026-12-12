@@ -49,7 +49,20 @@ public data class HttpRequest(
     val body: String? = null,
     val timeout: Duration? = null,
     val cache: HttpCache = HttpCache.Default,
+    val read: HttpRead = HttpRead.Auto,
 )
+
+/** How to read a response's body: as JSON when its Content-Type says so, always as JSON, or always as text. */
+public enum class HttpRead(public val json: String) {
+    Auto("auto"),
+    Json("json"),
+    Text("text"),
+    ;
+
+    internal companion object {
+        fun of(name: String): HttpRead? = entries.firstOrNull { it.json == name }
+    }
+}
 
 /**
  * How the client may use its cache, named as the Fetch standard names them, for the client to map onto its own:
@@ -125,6 +138,7 @@ internal object HttpSpec {
                     Shape.Fields(required("policy", Shape.Choice(HttpCache.entries.map { it.json }), "How the client may use its cache, as the Fetch standard names it.")),
                     "How the client may use its cache.",
                 ),
+                optional("read", Shape.Choice(HttpRead.entries.map { it.json }), "How to read the response's body: `auto`, as JSON when its Content-Type says it is; `json`, as JSON whatever it says, for servers that don't say; or `text`, as it is. Auto if absent."),
             ),
             "What to send.",
         ),
@@ -165,8 +179,9 @@ internal object HttpSpec {
                     }
                 }
             } else HttpCache.Default
+            val read = if (request.has("read")) field(request, "read") { string(it).let { name -> HttpRead.of(name) ?: fail("Expected one of ${HttpRead.entries.map { r -> r.json }} but got \"$name\"") } } else HttpRead.Auto
             val withType = if (json && headers.none { it.name.equals(CONTENT_TYPE, ignoreCase = true) }) headers + HttpHeader("Content-Type", "application/json") else headers
-            HttpRequest(method, url, withType, body, timeout, cache)
+            HttpRequest(method, url, withType, body, timeout, cache, read)
         }
         val action = if (spec.has("action")) string(spec, "action") else null
         val refresh = if (spec.has("refresh")) value(spec, "refresh") else null
@@ -193,7 +208,12 @@ internal object HttpSpec {
     fun value(request: HttpRequest, response: HttpResponse): Map<String, Any?> {
         var error: String? = if (response.status in 200..299) null else "HTTP ${response.status}"
         val type = response.headers.firstOrNull { it.name.equals(CONTENT_TYPE, ignoreCase = true) }?.value
-        val body: Any? = if (type != null && "json" in type.lowercase()) {
+        val json = when (request.read) {
+            HttpRead.Json -> true
+            HttpRead.Text -> false
+            HttpRead.Auto -> type != null && "json" in type.lowercase()
+        }
+        val body: Any? = if (json) {
             if (response.body.isBlank()) null
             else try {
                 Json.read(response.body)
