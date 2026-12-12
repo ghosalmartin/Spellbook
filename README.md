@@ -310,6 +310,7 @@ implementation("com.github.ghosalmartin.Spellbook:spellbook-reactive:<tag>")
 val reactive = Reactive(
     Source { route -> flow { emitAll(store.stream(Route(*route.toTypedArray()))) } },
     expressionsAt = { route -> route.firstOrNull() == "content" },
+    scope = viewModelScope, // where the work runs; cancel it to stop everything
 )
 
 reactive.stream(mapOf("{returns}" to mapOf("yes" to mapOf("if" to listOf(
@@ -324,10 +325,11 @@ A `Source` is anything that streams the value at a route; the line above adapts 
 
 - **Dependencies are found, not declared.** Each evaluation records the routes `from` read, and the stream listens to exactly those. When one changes it computes again; if it then reads different routes, because an `either` took another branch, it stops listening to the ones it left. Conditions that `yes` and `either` never reach aren't read, so aren't listened to.
 - **Loading is not failing.** A route that hasn't had a value yet is loading: a `default` shows meanwhile, `exists`, `count` and `either` wait rather than decide, and with no `default` the stream says `Loading`. A route whose value is null has nothing there, which is a failure, so `exists` is false.
-- **The store can define itself, where you allow it.** At routes for which `expressionsAt` is true, a value that is itself an expression is computed where it is read, and what it reads is followed too. A cycle among such values fails with the routes involved: `Cycle: [a] → [b] → [a]`. Elsewhere an expression in the store is only data, so that values from users or backends can't run as expressions.
-- **It finds everything it waits for at once.** When a list's elements wait on different routes, as `from` with each element's id does, one evaluation reads past the ones that are loading to find them all, and `yes` reads past a loading condition in case a later one decides the answer. A new subscription gets up to `settle` (100 ms) to deliver what the store already holds before the stream says `Loading`, so values that are there arrive without a moment of loading first.
-- **A source that fails fails its route.** If a route's stream throws or ends, `from` fails there, so a `default` or `either` takes over; the route isn't subscribed again while the expression keeps reading it.
-- **Each route counts once.** However often an evaluation reads a route, as `from` inside `array_filter` does, it is listened to once and a stored expression there is computed once. Changes that arrive together are computed together, and a result equal to the last one isn't streamed again.
+- **The store can define itself, where you allow it.** At routes for which `expressionsAt` is true, a value that is itself an expression is computed, and what it reads is followed too. A route inside one reads into its value: `from ["screens", "home", "rails"]` when `screens.home` holds the expression. A cycle among such values fails with the routes involved: `Cycle: [a] → [b] → [a]`. Elsewhere an expression in the store is only data, so that values from users or backends can't run as expressions.
+- **Stored values are shared, and never glitch.** A stored expression is computed once for every stream that reads it, and each route of the store is subscribed to once. A change marks what depends on it, then everything marked is brought up to date in order, each value at most once, and what reads a value that came out the same isn't computed again. Streams emit only once the whole change has gone through, so none ever shows a mix of values from before and after it.
+- **It finds everything it waits for at once.** When a list's elements wait on different routes, as `from` with each element's id does, one evaluation reads past the ones that are loading to find them all, and `yes` reads past a loading condition in case a later one decides the answer. New subscriptions get until `settle` (100 ms) passes with nothing delivered, and at most twenty times that, to deliver what the store already holds before a stream says `Loading`, so values that are there arrive without a moment of loading first, or of a `default` meant for while they load.
+- **A source that fails fails its route.** If a route's stream throws or ends, `from` fails there, so a `default` or `either` takes over; the route isn't subscribed again while anything keeps reading it.
+- **Each route counts once.** However often a route is read, as `from` inside `array_filter` does, it is listened to once and a stored expression there is computed once. Changes that arrive together are computed together, a result equal to the last one isn't streamed again, and a collector that falls behind gets the latest.
 
 `Reactive.vocabulary` is the keywords with `from`, for `Schema.json(reactive.vocabulary)` and `Reference.markdown(reactive.vocabulary)`.
 
@@ -335,7 +337,7 @@ A `Source` is anything that streams the value at a route; the line above adapts 
 
 [`playground/`](playground) is a fake streaming app on the whole stack: a catalogue of thousands of items, a user, config, and content that turns them into screens and analytics through a dozen chained expressions stored in an AnySubscripts store. It is a separate build, not part of CI, and needs AnySubscripts in the local Maven repository (`./gradlew publishToMavenLocal` in an AnySubscripts checkout).
 
-- `./gradlew test` checks every screen against a plain-Kotlin oracle through hundreds of random changes, one at a time and in storms.
+- `./gradlew test` checks every screen against a plain-Kotlin oracle through hundreds of random changes, one at a time and in storms, and checks that no screen ever shows a mix of values from before and after a change.
 - `./gradlew run --args="stress 5000"` measures cold start, latency, storms and subscriptions.
 - `./gradlew run --args="watch"` streams the screens and takes `set <route> <json>` from the keyboard; `dump <dir>` writes the data and content as JSON.
 

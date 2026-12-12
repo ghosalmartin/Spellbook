@@ -1,16 +1,21 @@
 package spellbook.reactive
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import spellbook.Compute
 import spellbook.ComputeException
-import spellbook.Failure
+import spellbook.Context
 import spellbook.Keyword
 import spellbook.Shape
 import spellbook.Signature
@@ -65,18 +70,28 @@ public sealed interface Computed {
  * time, found as it runs, so they are never declared and can't fall out of step: an `either` that switches branch
  * stops listening to the branch it left.
  *
- * A route for which [expressionsAt] is true may hold an expression, which is computed where it is read, with its own
- * reads followed in turn, so a store can define values in terms of other values; a cycle among them fails. Elsewhere
- * an expression in the store is only data, so that values from users can't run as expressions.
+ * A route for which [expressionsAt] is true may hold an expression. It is computed once for everything that reads it,
+ * while anything does, and what reads it computes again only when its value changes. A route inside one, such as
+ * `screens.home.rails` when `screens.home` holds the expression, reads into its value. Stored expressions read other
+ * routes in turn, so a store can define values in terms of other values; a cycle among them fails. Elsewhere an
+ * expression in the store is only data, so that values from users can't run.
  *
- * A new subscription is given up to [settle] to deliver what the store already holds before the stream says it is
- * loading, so that an expression whose values are there doesn't stream a moment of loading first.
+ * Every route of the store is subscribed to once, however many expressions read it. A change is taken through
+ * everything it affects before any stream emits, each value computed at most once and only after what it reads, so a
+ * stream never shows a mix of values from before and after a change.
+ *
+ * New subscriptions are given until [settle] passes with nothing delivered (and at most twenty times that) to deliver
+ * what the store already holds before a stream says it is loading, so that an expression whose values are there
+ * doesn't stream a moment of loading first, nor a `default` meant for while it loads.
+ *
+ * The work runs in one coroutine in [scope], started by the first stream; cancel the scope to stop it.
  */
 public class Reactive(
     private val source: Source,
     private val keywords: Map<String, Keyword> = Compute.standard,
     private val expressionsAt: (Route) -> Boolean = { false },
     private val settle: Duration = 100.milliseconds,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
 
     init {
@@ -84,173 +99,408 @@ public class Reactive(
     }
 
     /** The keywords expressions may use here, `from` included, as for [spellbook.Schema.of]. */
-    public val vocabulary: Map<String, Keyword> get() = keywords + (FROM to Reads(emptyMap(), expressionsAt).keyword)
+    public val vocabulary: Map<String, Keyword> get() = keywords + (FROM to graph.from)
+
+    private val events = Channel<Event>(Channel.UNLIMITED)
+    private val graph = Graph()
+    private val started by lazy { scope.launch { graph.run() } }
 
     /**
      * Streams what [expression] computes to: once when collected, then whenever it changes. Updates that arrive
-     * together are computed together, once.
+     * together are computed together, once. A collector that falls behind gets the latest value.
      */
-    public fun stream(expression: Any?): Flow<Computed> = channelFlow {
-        // Everything below runs in this one coroutine; subscriptions only send what they receive here.
-        val updates = Channel<Update>(Channel.UNLIMITED)
-        val latest = HashMap<Route, Any?>()
-        val subscriptions = HashMap<Route, Subscription>()
-        val reads = Reads(latest, expressionsAt)
-        val engine = Compute(keywords + (FROM to reads.keyword))
-        var previous: Computed? = null
-        var settling = 0
-
-        // Applies an update, if it is from a current subscription. Returns whether it changed anything.
-        fun apply(update: Update): Boolean {
-            val subscription = update.subscription
-            if (subscriptions[subscription.route] !== subscription) return false
-            subscription.delivered = true
-            val route = subscription.route
-            val value = if (update.ended) Ended(update.value as Throwable?) else update.value
-            if (route in latest && latest[route].same(value)) return false
-            latest[route] = value
-            return true
+    public fun stream(expression: Any?): Flow<Computed> = flow {
+        val root = Root(expression)
+        started.start()
+        events.send(Event.Watch(root))
+        try {
+            for (computed in root.out) emit(computed)
+        } finally {
+            events.trySend(Event.Unwatch(root))
         }
+    }
 
-        // Takes every update already waiting. Returns whether any changed anything.
-        fun drain(): Boolean {
-            var changed = false
-            while (true) changed = apply(updates.tryReceive().getOrNull() ?: return changed) || changed
+    private sealed interface Event {
+        class Watch(val root: Root) : Event
+        class Unwatch(val root: Root) : Event
+        class Deliver(val subscription: Subscription, val delivery: Delivery) : Event
+        class Expired(val window: Int) : Event
+    }
+
+    /**
+     * Something whose value others read: a store route, a stored expression, whether a route holds one, or a stream's
+     * expression. [changedAt] and [computedAt] are batch numbers, so that what reads a value can tell whether it has
+     * changed since.
+     */
+    private abstract class Node {
+        val reads = LinkedHashSet<Node>()
+        val readers = HashSet<Node>()
+        var changedAt = 0L
+        var computedAt = 0L
+        var verifiedAt = -1L
+        var stale = false
+    }
+
+    /** A route's subscription to the store. */
+    private class Subscription(val route: Route) : Node() {
+        var job: Job? = null
+        var delivery: Delivery? = null
+        var givenUp = false
+        val pending get() = delivery == null && !givenUp
+    }
+
+    /** The value at a route where expressions are allowed: what its expression computes to, or what it holds. */
+    private class Stored(val route: Route) : Node() {
+        var result: Result = Result.Waiting("Waiting for $route")
+    }
+
+    /** Whether a route holds an expression, for what reads a route beneath it; changes beneath it don't matter. */
+    private class Probe(val route: Route) : Node() {
+        var result: Result = Result.Waiting("Waiting for $route")
+    }
+
+    /** A stream's expression. */
+    private class Root(val expression: Any?) : Node() {
+        val out = Channel<Computed>(Channel.CONFLATED)
+        var result: Computed? = null
+        var sent: Computed? = null
+    }
+
+    /** What a route or stored expression holds, as what reads it sees it. */
+    private sealed interface Result {
+        data class Ok(val value: Any?) : Result {
+            override fun equals(other: Any?): Boolean = other is Ok && jsonEquals(value, other.value)
+            override fun hashCode(): Int = jsonHash(value)
         }
+        data class Waiting(val message: String) : Result
+        data class Bad(val message: String) : Result
+    }
 
-        while (true) {
-            reads.begin()
-            val computed = try {
-                Computed.Value(engine.compute(expression))
-            } catch (e: ComputeException) {
-                if (e.loading) Computed.Loading(e) else Computed.Failed(e)
+    /** Everything below runs in the one coroutine that [run] runs in. */
+    private inner class Graph {
+        private val subscriptions = HashMap<Route, Subscription>()
+        private val stored = HashMap<Route, Stored>()
+        private val probes = HashMap<Route, Probe>()
+        private val roots = LinkedHashSet<Root>()
+        private val computing = ArrayList<Node>()
+        private val unread = LinkedHashSet<Node>()
+        private var batch = 0L
+        private var pending = 0
+        private var window = 0
+        private var open = false
+        private var expiry: Job? = null
+        val from: Keyword = keyword(
+            Signature(
+                "The value at a route in the store, kept up to date: the expression computes again when it changes. Where the store allows, a value that is itself an expression is computed, and a route inside one reads into its value.",
+                Shape.keyPath(),
+                computed = true,
+            ),
+        ) { spec -> read(spec) }
+
+        private val engine = Compute(keywords + (FROM to from))
+
+        suspend fun run() {
+            try {
+                while (true) {
+                    val first = if (open) withTimeoutOrNull(settle) { events.receive() } ?: Event.Expired(window) else events.receive()
+                    batch++
+                    handle(first)
+                    while (true) handle(events.tryReceive().getOrNull() ?: break)
+                    for (root in roots) pull(root)
+                    if (!open && pending > 0) {
+                        open = true
+                        val opened = ++window
+                        expiry = scope.launch { delay(settle * MAX_SETTLE_WINDOWS); events.send(Event.Expired(opened)) }
+                    }
+                    if (open && pending == 0) close()
+                    for (root in roots) {
+                        val result = root.result ?: continue
+                        if (result != root.sent && (pending == 0 || !waiting(root))) {
+                            root.sent = result
+                            root.out.trySend(result)
+                        }
+                    }
+                    collect()
+                }
+            } finally {
+                for (root in roots) root.out.close()
+                for (subscription in subscriptions.values) subscription.job?.cancel()
             }
+        }
 
-            val fresh = ArrayList<Subscription>()
-            for (route in reads.routes) if (route !in subscriptions) {
-                val subscription = Subscription(route)
-                subscription.job = launch {
-                    try {
-                        source.stream(route).collect { updates.send(Update(subscription, it)) }
-                        updates.send(Update(subscription, null, ended = true))
-                    } catch (e: CancellationException) {
-                        // Cancelled from outside, by this stream: nothing to say. From inside, such as a timeout in
-                        // the source: the route has ended.
-                        if (!isActive) throw e
-                        updates.send(Update(subscription, e, ended = true))
-                    } catch (e: Exception) {
-                        updates.send(Update(subscription, e, ended = true))
+        private fun handle(event: Event) {
+            when (event) {
+                is Event.Watch -> {
+                    roots += event.root
+                    event.root.stale = true
+                }
+                is Event.Unwatch -> if (roots.remove(event.root)) forget(event.root)
+                is Event.Deliver -> {
+                    val subscription = event.subscription
+                    if (subscriptions[subscription.route] !== subscription) return
+                    if (subscription.pending) pending--
+                    val before = subscription.delivery
+                    subscription.delivery = event.delivery
+                    if (before == null || !before.same(event.delivery)) {
+                        subscription.changedAt = batch
+                        stale(subscription)
                     }
                 }
-                subscriptions[route] = subscription
-                fresh += subscription
-            }
-            val unread = subscriptions.keys.filter { it !in reads.routes }
-            for (route in unread) {
-                subscriptions.remove(route)?.job?.cancel()
-                latest.remove(route)
-            }
-
-            // New subscriptions get a moment to deliver what the store already holds. Bounded, in case routes never
-            // settle; one evaluation finds every route a list reads, so it takes about as many rounds as the
-            // expressions are deep.
-            if (fresh.isNotEmpty() && settling < MAX_SETTLING) {
-                settling++
-                var changed = false
-                withTimeoutOrNull(settle) {
-                    while (fresh.any { !it.delivered }) changed = apply(updates.receive()) || changed
+                is Event.Expired -> if (open && event.window == window) {
+                    // Whatever hasn't come by now is loading.
+                    for (subscription in subscriptions.values) if (subscription.pending) {
+                        subscription.givenUp = true
+                        pending--
+                    }
+                    close()
                 }
-                if (drain() || changed) continue
             }
-            settling = 0
+        }
 
-            if (computed != previous) {
-                send(computed)
-                previous = computed
+        private fun close() {
+            open = false
+            expiry?.cancel()
+        }
+
+        /** Marks everything that reads [node], however indirectly, to be checked. */
+        private fun stale(node: Node) {
+            for (reader in node.readers) if (!reader.stale) {
+                reader.stale = true
+                stale(reader)
             }
+        }
 
-            // Waits for a change, then takes every other change already waiting, to compute once for them all.
-            do {
-                val changed = apply(updates.receive()) or drain()
-            } while (!changed)
+        /** Whether [root] reads, however indirectly, a route the store may yet deliver. */
+        private fun waiting(root: Root): Boolean {
+            val seen = HashSet<Node>()
+            fun walk(node: Node): Boolean {
+                if (!seen.add(node)) return false
+                if (node is Subscription) return node.pending
+                return node.reads.any { walk(it) }
+            }
+            return walk(root)
+        }
+
+        /** Brings [node] up to date: computes it again if anything it read has changed since it last did. */
+        private fun pull(node: Node) {
+            if (node is Subscription || node.verifiedAt == batch || node in computing) return
+            if (node.computedAt == 0L || (node.stale && changed(node))) compute(node)
+            node.stale = false
+            node.verifiedAt = batch
+        }
+
+        private fun changed(node: Node): Boolean {
+            for (read in node.reads.toList()) {
+                if (read in computing) return true
+                pull(read)
+                if (read.changedAt > node.computedAt) return true
+            }
+            return false
+        }
+
+        private fun compute(node: Node) {
+            val before = node.reads.toList()
+            node.reads.clear()
+            computing += node
+            val changed = try {
+                when (node) {
+                    is Root -> {
+                        val result = try {
+                            Computed.Value(engine.compute(node.expression))
+                        } catch (e: ComputeException) {
+                            if (e.loading) Computed.Loading(e) else Computed.Failed(e)
+                        }
+                        (result != node.result).also { node.result = result }
+                    }
+                    is Stored -> computeStored(node).let { result -> (result != node.result).also { node.result = result } }
+                    is Probe -> computeProbe(node).let { result -> (result != node.result).also { node.result = result } }
+                    else -> false
+                }
+            } finally {
+                computing.removeAt(computing.lastIndex)
+            }
+            for (read in before) if (read !in node.reads) {
+                read.readers -= node
+                unread += read
+            }
+            for (read in node.reads) read.readers += node
+            if (changed || node.computedAt == 0L) node.changedAt = batch
+            node.computedAt = batch
+        }
+
+        private fun computeStored(node: Stored): Result = when (val delivery = depend(subscription(node.route)).delivery) {
+            null -> Result.Waiting("Waiting for ${node.route}")
+            is Delivery.Ended -> Result.Bad(delivery.reason(node.route))
+            is Delivery.Raw -> {
+                val value = delivery.value
+                when {
+                    value == null -> Result.Bad("Nothing at ${node.route}")
+                    !value.isExpression() -> Result.Ok(value)
+                    else -> try {
+                        Result.Ok(engine.compute(value))
+                    } catch (e: ComputeException) {
+                        if (e.loading) Result.Waiting(e.message) else Result.Bad(e.message)
+                    }
+                }
+            }
+        }
+
+        private fun computeProbe(node: Probe): Result = when (val delivery = depend(subscription(node.route)).delivery) {
+            null -> Result.Waiting("Waiting for ${node.route}")
+            is Delivery.Raw -> Result.Ok(delivery.value.isExpression())
+            is Delivery.Ended -> Result.Ok(false)
+        }
+
+        /** Records that what is computing reads [node], and brings it up to date. */
+        private fun <N : Node> depend(node: N): N {
+            computing.lastOrNull()?.reads?.add(node)
+            pull(node)
+            return node
+        }
+
+        private fun subscription(route: Route): Subscription = subscriptions.getOrPut(route) {
+            Subscription(route).also { subscription ->
+                pending++
+                subscription.job = scope.launch {
+                    val ended = try {
+                        source.stream(route).collect { events.send(Event.Deliver(subscription, Delivery.Raw(it))) }
+                        Delivery.Ended(null)
+                    } catch (e: CancellationException) {
+                        // Cancelled from outside: nothing to say. From inside, such as a timeout in the source: ended.
+                        if (!currentCoroutineContext().isActive) throw e
+                        Delivery.Ended(e)
+                    } catch (e: Exception) {
+                        Delivery.Ended(e)
+                    }
+                    events.send(Event.Deliver(subscription, ended))
+                }
+            }
+        }
+
+        /** Stops reading what nothing reads any more, and unsubscribes from routes nothing reads. */
+        private fun forget(node: Node) {
+            for (read in node.reads) {
+                read.readers -= node
+                unread += read
+            }
+            node.reads.clear()
+        }
+
+        private fun collect() {
+            while (unread.isNotEmpty()) {
+                val node = unread.first()
+                unread.remove(node)
+                if (node.readers.isNotEmpty()) continue
+                when (node) {
+                    is Subscription -> if (subscriptions[node.route] === node) {
+                        subscriptions.remove(node.route)
+                        node.job?.cancel()
+                        if (node.pending) pending--
+                    }
+                    is Stored -> if (stored[node.route] === node) stored.remove(node.route)
+                    is Probe -> if (probes[node.route] === node) probes.remove(node.route)
+                }
+                forget(node)
+            }
+        }
+
+        /** What a stored expression or route holds, after checking that reading it wouldn't close a cycle. */
+        private fun Context.result(node: Node, route: Route): Result {
+            if (node in computing) {
+                val from = computing.indexOf(node)
+                val cycle = computing.subList(from, computing.size).map { (it as? Stored)?.route } + listOf(route)
+                // Built now, not lazily: the stack will have changed by the time a lazy reason is read.
+                computing.last().reads.add(node)
+                fail("Cycle: ${cycle.filterNotNull().joinToString(" → ")}")
+            }
+            depend(node)
+            return when (node) {
+                is Stored -> node.result
+                is Probe -> node.result
+                is Subscription -> when (val delivery = node.delivery) {
+                    null -> Result.Waiting("Waiting for $route")
+                    is Delivery.Raw -> delivery.value?.let { Result.Ok(it) } ?: Result.Bad("Nothing at $route")
+                    is Delivery.Ended -> Result.Bad(delivery.reason(route))
+                }
+                else -> error("Not readable")
+            }
+        }
+
+        private fun Context.unwrap(result: Result): Any? = when (result) {
+            is Result.Ok -> result.value
+            is Result.Waiting -> loading(result.message)
+            is Result.Bad -> fail(result.message)
+        }
+
+        private fun Context.read(spec: Any?): Any? {
+            val route = list(spec).map { key ->
+                when (key) {
+                    is String -> key
+                    is Number -> key.toInt().takeIf { it.toDouble() == key.toDouble() && it >= 0 } ?: fail { "Bad index $key" }
+                    else -> fail { "Bad key ${key ?: "null"}" }
+                }
+            }
+            // A route inside a stored expression reads into what it computes to: the outermost one decides. Every
+            // route is read before any is waited for, so that one evaluation finds them all.
+            var unknown: String? = null
+            for (n in 1 until route.size) {
+                val prefix = route.subList(0, n)
+                if (!expressionsAt(prefix)) continue
+                when (val holds = result(probes.getOrPut(prefix) { Probe(prefix) }, prefix)) {
+                    is Result.Waiting -> if (unknown == null) unknown = holds.message
+                    is Result.Ok -> if (holds.value == true && unknown == null) {
+                        val inside = unwrap(result(stored.getOrPut(prefix) { Stored(prefix) }, prefix)).lookup(route.subList(n, route.size))
+                        return if (inside === Absent) fail("Nothing at $route") else inside
+                    }
+                    is Result.Bad -> Unit
+                }
+            }
+            val whole = if (expressionsAt(route)) result(stored.getOrPut(route) { Stored(route) }, route)
+            else result(subscriptions[route] ?: subscription(route), route)
+            if (unknown != null) loading(unknown)
+            return unwrap(whole)
         }
     }
-
-    private class Subscription(val route: Route) {
-        var job: Job? = null
-        var delivered = false
-    }
-
-    private class Update(val subscription: Subscription, val value: Any?, val ended: Boolean = false)
 
     private companion object {
         const val FROM = "from"
-        const val MAX_SETTLING = 64
+        const val MAX_SETTLE_WINDOWS = 20
     }
 }
 
-/** What a route holds once its source has ended or failed. */
-private class Ended(val error: Throwable?) {
-    override fun equals(other: Any?): Boolean = other is Ended && other.error?.message == error?.message
-    override fun hashCode(): Int = error?.message.hashCode()
-}
+/** What the store sends for a route. */
+private sealed interface Delivery {
+    class Raw(val value: Any?) : Delivery
 
-/** Whether an update leaves a route as it was: the same object, or an equal value that isn't a collection. */
-private fun Any?.same(other: Any?): Boolean =
-    this === other || (this !is Map<*, *> && this !is List<*> && other !is Map<*, *> && other !is List<*> && this == other)
-
-/** What one evaluation read through `from`, and the values it found. */
-private class Reads(private val latest: Map<Route, Any?>, private val expressionsAt: (Route) -> Boolean) {
-    val routes = LinkedHashSet<Route>()
-
-    // Within one evaluation, each route is computed once, however often it is read: its value, or its failure.
-    private val resolved = HashMap<Route, Any?>()
-
-    // The routes whose stored expressions are being computed, to catch one that needs itself.
-    private val resolving = ArrayList<Route>()
-
-    fun begin() {
-        routes.clear()
-        resolved.clear()
-        resolving.clear()
+    /** The source ended or failed. */
+    class Ended(val error: Throwable?) : Delivery {
+        fun reason(route: Route) = "The source of $route ended" + (error?.let { ": ${it.message ?: it::class.simpleName}" } ?: "")
     }
 
-    val keyword: Keyword = keyword(
-        Signature(
-            "The value at a route in the store, kept up to date: the expression computes again when it changes. Where the store allows, a value that is itself an expression is computed.",
-            Shape.keyPath(),
-            computed = true,
-        ),
-    ) { spec ->
-        val route = list(spec).map { key ->
-            when (key) {
-                is String -> key
-                is Number -> key.toInt().takeIf { it.toDouble() == key.toDouble() && it >= 0 } ?: fail { "Bad index $key" }
-                else -> fail { "Bad key ${key ?: "null"}" }
-            }
-        }
-        routes += route
-        if (route in resolved) {
-            val known = resolved[route]
-            return@keyword if (known is Failure) fail(known) else known
-        }
-        // Built now, not lazily: the routes being resolved will have changed by the time a lazy reason is read.
-        if (route in resolving) fail("Cycle: ${(resolving.subList(resolving.indexOf(route), resolving.size) + listOf(route)).joinToString(" → ")}")
-        if (route !in latest) loading("Waiting for $route")
-        val stored = latest[route]
-        if (stored is Ended) fail("The source of $route ended" + (stored.error?.let { ": ${it.message ?: it::class.simpleName}" } ?: ""))
-        if (stored == null) fail("Nothing at $route")
-        val value = if (stored is Map<*, *> && Compute.RETURNS in stored && expressionsAt(route)) {
-            resolving += route
-            try {
-                withoutElement().capture { value(stored) }
-            } finally {
-                resolving.removeAt(resolving.lastIndex)
-            }
-        } else {
-            stored
-        }
-        resolved[route] = value
-        if (value is Failure) fail(value) else value
+    /** Whether this leaves a route as [other] had it, so that nothing need be computed again. */
+    fun same(other: Delivery): Boolean = when {
+        this is Raw && other is Raw -> value === other.value ||
+            (value !is Map<*, *> && value !is List<*> && other.value !is Map<*, *> && other.value !is List<*> && value == other.value) ||
+            // A store may send the same expression again; computing it afresh would only repeat the work.
+            (value.isExpression() && other.value.isExpression() && jsonEquals(value, other.value))
+        this is Ended && other is Ended -> error?.message == other.error?.message
+        else -> false
     }
 }
+
+private object Absent
+
+/** The value at [path] inside this, or [Absent]. */
+private fun Any?.lookup(path: List<Any>): Any? {
+    var value = this
+    for (key in path) {
+        value = when (key) {
+            is String -> (value as? Map<*, *>)?.let { if (key in it) it[key] else return Absent } ?: return Absent
+            is Int -> (value as? List<*>)?.let { if (key in it.indices) it[key] else return Absent } ?: return Absent
+            else -> return Absent
+        }
+    }
+    return value
+}
+
+private fun Any?.isExpression(): Boolean = this is Map<*, *> && Compute.RETURNS in this
