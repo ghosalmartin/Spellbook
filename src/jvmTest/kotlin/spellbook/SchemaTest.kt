@@ -60,6 +60,19 @@ internal class SchemaTest {
     }
 
     @Test
+    fun `literals that would always fail are caught`() {
+        invalid(returns("array_group", mapOf("array" to listOf(1), "into" to mapOf("counts" to listOf(0)))))
+        invalid(returns("array_group", mapOf("array" to listOf(1), "into" to mapOf("counts" to emptyList<Any?>()))))
+        invalid(returns("array_subscript", mapOf("index" to -1, "of" to listOf(1))))
+        invalid(returns("array_slice", mapOf("of" to emptyList<Any?>())))
+        invalid(returns("either", emptyList<Any?>()))
+        invalid(returns("item", listOf("a", -1)))
+        // An expression in their place is checked when it runs instead.
+        valid(returns("array_group", mapOf("array" to listOf(1), "into" to mapOf("counts" to returns("this", mapOf("value" to listOf(0)))))))
+        valid(returns("array_subscript", mapOf("index" to returns("count", mapOf("of" to listOf(1))), "of" to listOf(1, 2))))
+    }
+
+    @Test
     fun `defaults are values`() {
         invalid(returns("yes", emptyMap<String, Any?>(), default = returns("nope", null)))
     }

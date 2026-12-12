@@ -69,7 +69,7 @@ public object Keywords {
     public val either: Keyword = keyword(
         Signature(
             "The value of the first `this` that succeeds, like a chain of if and else if.",
-            Shape.ListOf(thisShape),
+            Shape.ListOf(thisShape, minItems = 1),
             computed = true,
         ),
     ) { spec ->
@@ -258,9 +258,9 @@ public object Keywords {
         Signature(
             "The elements of `of` from `from` up to but not including `to`, clamped to the list; fails on an empty list.",
             Shape.Fields(
-                required("of", Shape.ListOf(Shape.Anything), "The list to slice."),
-                optional("from", Shape.Integer, "The first index; 0 if absent."),
-                optional("to", Shape.Integer, "The index to stop before; the end if absent."),
+                required("of", Shape.ListOf(Shape.Anything, minItems = 1), "The list to slice."),
+                optional("from", Shape.Integer(), "The first index; 0 if absent."),
+                optional("to", Shape.Integer(), "The index to stop before; the end if absent."),
                 optional("reversed", Shape.Bool, "Reverse the list first."),
             ),
         ),
@@ -279,7 +279,7 @@ public object Keywords {
         Signature(
             "The element of `of` at `index`.",
             Shape.Fields(
-                required("index", Shape.Integer, "The index."),
+                required("index", Shape.index, "The index."),
                 required("of", Shape.ListOf(Shape.Anything), "The list."),
                 optional("reversed", Shape.Bool, "Count from the end."),
             ),
@@ -364,7 +364,7 @@ public object Keywords {
                     required(
                         "into",
                         Shape.Fields(
-                            required("counts", Shape.ListOf(Shape.Integer), "The sizes of the groups."),
+                            required("counts", Shape.ListOf(Shape.Integer(minimum = 1), minItems = 1), "The sizes of the groups."),
                             optional("overflow", Shape.Choice(listOf("trimmed", "patterned", "grouped")), "What to do with elements left after the counts: drop them, repeat the counts, or put them in one more group."),
                             optional("remainder", Shape.Choice(listOf("trimmed")), "What to do with a last group too small for its count: drop it."),
                         ),

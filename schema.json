@@ -104,13 +104,15 @@
                               "items": {
                                 "anyOf": [
                                   {
-                                    "type": "integer"
+                                    "type": "integer",
+                                    "minimum": 1
                                   },
                                   {
                                     "$ref": "#/$defs/expression"
                                   }
                                 ]
-                              }
+                              },
+                              "minItems": 1
                             },
                             {
                               "$ref": "#/$defs/expression"
@@ -252,7 +254,8 @@
                                               "type": "string"
                                             },
                                             {
-                                              "type": "integer"
+                                              "type": "integer",
+                                              "minimum": 0
                                             }
                                           ]
                                         },
@@ -326,7 +329,8 @@
                             "$ref": "#/$defs/expression"
                           }
                         ]
-                      }
+                      },
+                      "minItems": 1
                     },
                     {
                       "$ref": "#/$defs/expression"
@@ -410,7 +414,8 @@
                               "type": "string"
                             },
                             {
-                              "type": "integer"
+                              "type": "integer",
+                              "minimum": 0
                             }
                           ]
                         }
@@ -436,7 +441,8 @@
                   "description": "The index.",
                   "anyOf": [
                     {
-                      "type": "integer"
+                      "type": "integer",
+                      "minimum": 0
                     },
                     {
                       "$ref": "#/$defs/expression"
@@ -785,7 +791,8 @@
                         "$ref": "#/$defs/expression"
                       }
                     ]
-                  }
+                  },
+                  "minItems": 1
                 },
                 {
                   "$ref": "#/$defs/expression"
@@ -831,7 +838,8 @@
                     "type": "string"
                   },
                   {
-                    "type": "integer"
+                    "type": "integer",
+                    "minimum": 0
                   }
                 ]
               }
@@ -875,7 +883,8 @@
                                               "type": "string"
                                             },
                                             {
-                                              "type": "integer"
+                                              "type": "integer",
+                                              "minimum": 0
                                             }
                                           ]
                                         },

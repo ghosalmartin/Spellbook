@@ -55,12 +55,18 @@ public object Reference {
     private fun type(shape: Shape): String = when (shape) {
         Shape.Anything -> "any"
         Shape.Bool -> "boolean"
-        Shape.Integer -> "integer"
+        is Shape.Integer -> when {
+            shape.minimum != null && shape.maximum != null -> "integer from ${shape.minimum} to ${shape.maximum}"
+            shape.minimum != null -> "integer ≥ ${shape.minimum}"
+            shape.maximum != null -> "integer ≤ ${shape.maximum}"
+            else -> "integer"
+        }
         Shape.Number -> "number"
         Shape.Text -> "string"
         Shape.Date -> "date"
         is Shape.Choice -> shape.values.joinToString(" or ") { "`$it`" }
-        is Shape.ListOf -> if (shape.element == Shape.OneOf(Shape.Text, Shape.Integer)) "key path" else "list of ${type(shape.element)}"
+        is Shape.ListOf -> (if (shape.element == Shape.OneOf(Shape.Text, Shape.index)) "key path" else "list of ${type(shape.element)}") +
+            if (shape.minItems > 0) ", at least ${shape.minItems}" else ""
         is Shape.OneOf -> shape.options.joinToString(" or ") { option ->
             if (option is Shape.Fields) "{" + option.fields.joinToString(", ") { it.name } + "}" else type(option)
         }

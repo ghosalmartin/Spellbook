@@ -63,7 +63,7 @@ One of:
 |---|---|---|---|---|
 | `array` | list of any | yes | yes | The elements to group. |
 | `into` | {counts, overflow?, remainder?} | yes | no | Groups of given sizes. |
-| `into.counts` | list of integer | yes | yes | The sizes of the groups. |
+| `into.counts` | list of integer ≥ 1, at least 1 | yes | yes | The sizes of the groups. |
 | `into.overflow` | `trimmed` or `patterned` or `grouped` | no | yes | What to do with elements left after the counts: drop them, repeat the counts, or put them in one more group. |
 | `into.remainder` | `trimmed` | no | yes | What to do with a last group too small for its count: drop it. |
 
@@ -93,7 +93,7 @@ The elements of `of` from `from` up to but not including `to`, clamped to the li
 
 | Field | Type | Required | Expression | Description |
 |---|---|---|---|---|
-| `of` | list of any | yes | yes | The list to slice. |
+| `of` | list of any, at least 1 | yes | yes | The list to slice. |
 | `from` | integer | no | yes | The first index; 0 if absent. |
 | `to` | integer | no | yes | The index to stop before; the end if absent. |
 | `reversed` | boolean | no | yes | Reverse the list first. |
@@ -115,7 +115,7 @@ The element of `of` at `index`.
 
 | Field | Type | Required | Expression | Description |
 |---|---|---|---|---|
-| `index` | integer | yes | yes | The index. |
+| `index` | integer ≥ 0 | yes | yes | The index. |
 | `of` | list of any | yes | yes | The list. |
 | `reversed` | boolean | no | yes | Count from the end. |
 
@@ -190,7 +190,7 @@ One of:
 
 The value of the first `this` that succeeds, like a chain of if and else if.
 
-Spec: list of {condition?, value}, or an expression.
+Spec: list of {condition?, value}, at least 1, or an expression.
 
 ### `error`
 

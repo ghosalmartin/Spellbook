@@ -64,12 +64,20 @@ public object Schema {
     private fun shape(shape: Shape): Map<String, Any?> = when (shape) {
         Shape.Anything -> mapOf("\$ref" to "#/\$defs/value")
         Shape.Bool -> mapOf("type" to "boolean")
-        Shape.Integer -> mapOf("type" to "integer")
+        is Shape.Integer -> buildMap {
+            put("type", "integer")
+            shape.minimum?.let { put("minimum", it) }
+            shape.maximum?.let { put("maximum", it) }
+        }
         Shape.Number -> mapOf("type" to "number")
         Shape.Text -> mapOf("type" to "string")
         Shape.Date -> mapOf("anyOf" to listOf(mapOf("type" to "string", "format" to "date-time"), mapOf("type" to "number")))
         is Shape.Choice -> mapOf("enum" to shape.values)
-        is Shape.ListOf -> mapOf("type" to "array", "items" to shape(shape.element).let { if (shape.computed) computed(it) else it })
+        is Shape.ListOf -> buildMap {
+            put("type", "array")
+            put("items", shape(shape.element).let { if (shape.computed) computed(it) else it })
+            if (shape.minItems > 0) put("minItems", shape.minItems)
+        }
         is Shape.OneOf -> mapOf("oneOf" to shape.options.map { shape(it) })
         is Shape.Fields -> buildMap {
             put("type", "object")

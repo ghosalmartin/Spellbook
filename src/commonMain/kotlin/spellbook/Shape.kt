@@ -4,28 +4,30 @@ package spellbook
  * What a keyword's spec looks like: its fields, their types, which are required and which accept expressions.
  *
  * Shapes describe keywords for people and tools: [Schema] turns them into a JSON Schema, and [Reference] into
- * documentation. They don't affect evaluation.
+ * documentation. They don't affect evaluation: a keyword checks its own spec, and limits here only let a schema catch, before
+ * content ships, a literal that would always fail.
  */
 public sealed class Shape {
 
     /** Any value. */
     public data object Anything : Shape()
     public data object Bool : Shape()
-    public data object Integer : Shape()
+    /** A whole number, at least [minimum] and at most [maximum] where given. */
+    public data class Integer(val minimum: Long? = null, val maximum: Long? = null) : Shape()
     public data object Number : Shape()
     public data object Text : Shape()
 
-    /** A date: an ISO 8601 string, or a number of seconds since 2001-01-01. */
+    /** A date: an ISO 8601 string, or a number of seconds since the Unix epoch (1970-01-01). */
     public data object Date : Shape()
 
     /** One of a fixed set of strings. */
     public data class Choice(val values: List<String>) : Shape()
 
     /**
-     * A list of [element]. When [computed] is true, each element may be an expression, as when a keyword reads the
-     * list with [Context.list].
+     * A list of [element], with at least [minItems] of them. When [computed] is true, each element may be an
+     * expression, as when a keyword reads the list with [Context.list].
      */
-    public data class ListOf(val element: Shape, val computed: Boolean = true) : Shape()
+    public data class ListOf(val element: Shape, val computed: Boolean = true, val minItems: Int = 0) : Shape()
 
     /** A map with named [fields] and no others. */
     public data class Fields(val fields: List<Field>) : Shape() {
@@ -39,7 +41,10 @@ public sealed class Shape {
 
     public companion object {
         /** A key path: string keys into maps and integer indices into lists. */
-        public fun keyPath(computed: Boolean = true): Shape = ListOf(OneOf(Text, Integer), computed)
+        public fun keyPath(computed: Boolean = true): Shape = ListOf(OneOf(Text, index), computed)
+
+        /** An index into a list. */
+        public val index: Shape = Integer(minimum = 0)
     }
 }
 
