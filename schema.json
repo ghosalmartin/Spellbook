@@ -561,7 +561,7 @@
               "additionalProperties": false
             },
             "comparison": {
-              "description": "Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `containing` (the first contains the second, ignoring case), `greater` or `less`.",
+              "description": "Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `containing`, `starting` or `ending` (the first contains, starts with or ends with the second, ignoring case), `greater` or `less`.",
               "oneOf": [
                 {
                   "type": "object",
@@ -668,6 +668,74 @@
                 {
                   "type": "object",
                   "properties": {
+                    "starting": {
+                      "description": "The operands to compare.",
+                      "type": "object",
+                      "properties": {
+                        "first_operand": {
+                          "description": "The first operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "second_operand": {
+                          "description": "The second operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "not": {
+                          "description": "Negate the answer.",
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["first_operand", "second_operand"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["starting"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ending": {
+                      "description": "The operands to compare.",
+                      "type": "object",
+                      "properties": {
+                        "first_operand": {
+                          "description": "The first operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "second_operand": {
+                          "description": "The second operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "not": {
+                          "description": "Negate the answer.",
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["first_operand", "second_operand"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["ending"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
                     "greater": {
                       "description": "The operands to compare.",
                       "type": "object",
@@ -747,7 +815,7 @@
               "additionalProperties": false
             },
             "date": {
-              "description": "A date, from seconds `since` the Unix epoch or `from` an ISO 8601 string.",
+              "description": "A date, from seconds `since` the Unix epoch, `from` an ISO 8601 string, a `date` as it is, or `now`, the time when the expression is computed; with days, hours, minutes or seconds added (`plus`) or taken away (`minus`).",
               "oneOf": [
                 {
                   "type": "object",
@@ -771,6 +839,122 @@
                             }
                           },
                           "required": ["epoch"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    },
+                    "plus": {
+                      "description": "A length of time to add. A day is 24 hours, whatever the time zone does.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "days": {
+                              "description": "How many days; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "hours": {
+                              "description": "How many hours; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "minutes": {
+                              "description": "How many minutes; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "seconds": {
+                              "description": "How many seconds; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    },
+                    "minus": {
+                      "description": "A length of time to take away.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "days": {
+                              "description": "How many days; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "hours": {
+                              "description": "How many hours; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "minutes": {
+                              "description": "How many minutes; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "seconds": {
+                              "description": "How many seconds; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
                           "additionalProperties": false
                         },
                         {
@@ -810,9 +994,403 @@
                           "$ref": "#/$defs/expression"
                         }
                       ]
+                    },
+                    "plus": {
+                      "description": "A length of time to add. A day is 24 hours, whatever the time zone does.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "days": {
+                              "description": "How many days; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "hours": {
+                              "description": "How many hours; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "minutes": {
+                              "description": "How many minutes; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "seconds": {
+                              "description": "How many seconds; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    },
+                    "minus": {
+                      "description": "A length of time to take away.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "days": {
+                              "description": "How many days; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "hours": {
+                              "description": "How many hours; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "minutes": {
+                              "description": "How many minutes; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "seconds": {
+                              "description": "How many seconds; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
                     }
                   },
                   "required": ["from"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "description": "A date, such as one computed elsewhere.",
+                      "anyOf": [
+                        {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    },
+                    "plus": {
+                      "description": "A length of time to add. A day is 24 hours, whatever the time zone does.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "days": {
+                              "description": "How many days; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "hours": {
+                              "description": "How many hours; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "minutes": {
+                              "description": "How many minutes; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "seconds": {
+                              "description": "How many seconds; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    },
+                    "minus": {
+                      "description": "A length of time to take away.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "days": {
+                              "description": "How many days; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "hours": {
+                              "description": "How many hours; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "minutes": {
+                              "description": "How many minutes; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "seconds": {
+                              "description": "How many seconds; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["date"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "now": {
+                      "description": "The current time, read when the expression is computed; it doesn't compute again by itself as time passes. Its spec is an empty map.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {},
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    },
+                    "plus": {
+                      "description": "A length of time to add. A day is 24 hours, whatever the time zone does.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "days": {
+                              "description": "How many days; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "hours": {
+                              "description": "How many hours; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "minutes": {
+                              "description": "How many minutes; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "seconds": {
+                              "description": "How many seconds; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    },
+                    "minus": {
+                      "description": "A length of time to take away.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "days": {
+                              "description": "How many days; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "hours": {
+                              "description": "How many hours; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "minutes": {
+                              "description": "How many minutes; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "seconds": {
+                              "description": "How many seconds; may be negative or a fraction.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["now"],
                   "additionalProperties": false
                 }
               ]
@@ -998,6 +1576,768 @@
               "required": ["src"],
               "additionalProperties": false
             },
+            "math": {
+              "description": "Arithmetic: `add`, `subtract`, `multiply`, `divide`, `modulo`, `power`, `negate`, `round`, `clamp` or `interpolate`; totals of a list with `sum`, `average`, `min` or `max`; or a `random` integer. Integers in give an integer out when the answer is whole.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "add": {
+                      "description": "Numbers to add up; 0 if there are none.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "$ref": "#/$defs/expression"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["add"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "subtract": {
+                      "description": "Two numbers: the number, then the number to take from it.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "$ref": "#/$defs/expression"
+                              }
+                            ]
+                          },
+                          "minItems": 2
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["subtract"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "multiply": {
+                      "description": "Numbers to multiply together; 1 if there are none.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "$ref": "#/$defs/expression"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["multiply"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "divide": {
+                      "description": "Two numbers: the dividend, then the divisor, which may not be 0.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "$ref": "#/$defs/expression"
+                              }
+                            ]
+                          },
+                          "minItems": 2
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["divide"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "modulo": {
+                      "description": "Two numbers: the dividend, then the divisor, which may not be 0; the answer has the divisor's sign, so -1 modulo 3 is 2.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "$ref": "#/$defs/expression"
+                              }
+                            ]
+                          },
+                          "minItems": 2
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["modulo"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "power": {
+                      "description": "Two numbers: the base, then the exponent.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "$ref": "#/$defs/expression"
+                              }
+                            ]
+                          },
+                          "minItems": 2
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["power"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "negate": {
+                      "description": "The number to negate.",
+                      "anyOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["negate"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "round": {
+                      "description": "A number rounded to decimal places, as written in decimal, so 1.005 rounds to 1.01.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "description": "The number to round.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "places": {
+                              "description": "Digits to keep after the decimal point, or before it when negative, so -2 rounds to hundreds; 0 if absent, which gives an integer.",
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -20,
+                                  "maximum": 20
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "rounding": {
+                              "description": "How to round: ceiling, floor, down (towards zero), up (away from zero), half_even, half_down or half_up (halves away from zero); half_up if absent.",
+                              "anyOf": [
+                                {
+                                  "enum": ["ceiling", "floor", "down", "up", "half_even", "half_down", "half_up"]
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["value"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["round"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "clamp": {
+                      "description": "A number kept between a least and a most value.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "description": "The number.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "min": {
+                              "description": "The least it may be.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "max": {
+                              "description": "The most it may be; not less than min.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["value", "min", "max"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["clamp"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "interpolate": {
+                      "description": "The number an amount of the way between two others.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "description": "The value at amount 0.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "to": {
+                              "description": "The value at amount 1.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "amount": {
+                              "description": "How far from `from` to `to`, usually from 0 to 1; outside that it extrapolates.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["from", "to", "amount"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["interpolate"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "sum": {
+                      "description": "Numbers, or elements to read a number from at a key path, to add up; 0 if there are none.",
+                      "anyOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "$ref": "#/$defs/expression"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "array": {
+                                  "description": "The elements.",
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/$defs/value"
+                                          },
+                                          {
+                                            "$ref": "#/$defs/expression"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "$ref": "#/$defs/expression"
+                                    }
+                                  ]
+                                },
+                                "key_path": {
+                                  "description": "Where to find the number in each element; the element itself if absent.",
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "oneOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "integer",
+                                                "minimum": 0
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "$ref": "#/$defs/expression"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "$ref": "#/$defs/expression"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["array"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["sum"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "average": {
+                      "description": "Numbers, or elements to read a number from at a key path, to take the mean of; fails if there are none.",
+                      "anyOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "$ref": "#/$defs/expression"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "array": {
+                                  "description": "The elements.",
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/$defs/value"
+                                          },
+                                          {
+                                            "$ref": "#/$defs/expression"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "$ref": "#/$defs/expression"
+                                    }
+                                  ]
+                                },
+                                "key_path": {
+                                  "description": "Where to find the number in each element; the element itself if absent.",
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "oneOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "integer",
+                                                "minimum": 0
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "$ref": "#/$defs/expression"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "$ref": "#/$defs/expression"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["array"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["average"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "min": {
+                      "description": "Numbers, or elements to read a number from at a key path, to find the least of; fails if there are none.",
+                      "anyOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "$ref": "#/$defs/expression"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "array": {
+                                  "description": "The elements.",
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/$defs/value"
+                                          },
+                                          {
+                                            "$ref": "#/$defs/expression"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "$ref": "#/$defs/expression"
+                                    }
+                                  ]
+                                },
+                                "key_path": {
+                                  "description": "Where to find the number in each element; the element itself if absent.",
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "oneOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "integer",
+                                                "minimum": 0
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "$ref": "#/$defs/expression"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "$ref": "#/$defs/expression"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["array"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["min"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "max": {
+                      "description": "Numbers, or elements to read a number from at a key path, to find the greatest of; fails if there are none.",
+                      "anyOf": [
+                        {
+                          "oneOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "$ref": "#/$defs/expression"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "array": {
+                                  "description": "The elements.",
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "$ref": "#/$defs/value"
+                                          },
+                                          {
+                                            "$ref": "#/$defs/expression"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "$ref": "#/$defs/expression"
+                                    }
+                                  ]
+                                },
+                                "key_path": {
+                                  "description": "Where to find the number in each element; the element itself if absent.",
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "anyOf": [
+                                          {
+                                            "oneOf": [
+                                              {
+                                                "type": "string"
+                                              },
+                                              {
+                                                "type": "integer",
+                                                "minimum": 0
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "$ref": "#/$defs/expression"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "$ref": "#/$defs/expression"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": ["array"],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["max"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "random": {
+                      "description": "A random integer from min to max, both included, drawn afresh each time the expression is computed.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "description": "The least it may be.",
+                              "anyOf": [
+                                {
+                                  "type": "integer"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "max": {
+                              "description": "The most it may be; not less than min.",
+                              "anyOf": [
+                                {
+                                  "type": "integer"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["min", "max"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["random"],
+                  "additionalProperties": false
+                }
+              ]
+            },
             "number": {
               "description": "The `abs`, `ceil` or `floor` of a number. Integers stay integers.",
               "type": "object",
@@ -1117,6 +2457,562 @@
               },
               "required": ["from", "to"],
               "additionalProperties": false
+            },
+            "string": {
+              "description": "Strings: `concat`, `template`, `uppercase`, `lowercase`, `capitalise`, `titlecase`, `trim`, `slice`, `split`, `replace`, `pad_start`, `pad_end`, `url_encode`, `url_decode`, `to_number`, `from_number` or a random `uuid`. Numbers, booleans, dates and null join in as plain text: 3 not 3.0, null as nothing.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "concat": {
+                      "description": "Values joined end to end, each as plain text; a list or map fails.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/$defs/value"
+                              },
+                              {
+                                "$ref": "#/$defs/expression"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["concat"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "template": {
+                      "description": "Text with placeholders in braces, such as Hello {name}, each replaced by its value as plain text. A placeholder may be a key path with dots, such as {user.name}. Write {{ and }} for braces themselves.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    },
+                    "values": {
+                      "description": "The values of the placeholders, each of which may be an expression. A placeholder without a value fails.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "additionalProperties": {
+                            "$ref": "#/$defs/value"
+                          }
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["template"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "uppercase": {
+                      "description": "A string in capitals.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["uppercase"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "lowercase": {
+                      "description": "A string in small letters.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["lowercase"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "capitalise": {
+                      "description": "A string with its first letter a capital, and the rest as it is.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["capitalise"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "titlecase": {
+                      "description": "A string with the first letter of each word a capital, and the rest as it is.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["titlecase"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "trim": {
+                      "description": "A string without white space at either end.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["trim"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "slice": {
+                      "description": "The part of a string from one position up to but not including another, clamped to the string, as `array_slice` does.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "of": {
+                              "description": "The string.",
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "from": {
+                              "description": "The first position; 0 if absent.",
+                              "anyOf": [
+                                {
+                                  "type": "integer"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "to": {
+                              "description": "The position to stop before; the end if absent.",
+                              "anyOf": [
+                                {
+                                  "type": "integer"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["of"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["slice"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "split": {
+                      "description": "The parts of a string between separators, as a list.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "of": {
+                              "description": "The string.",
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "separator": {
+                              "description": "What separates the parts; an empty string splits into characters.",
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["of", "separator"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["split"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "replace": {
+                      "description": "A string with every match of a pattern replaced.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "of": {
+                              "description": "The string.",
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "pattern": {
+                              "description": "What to replace: text as it is, or a regular expression when `regex` is true.",
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "with": {
+                              "description": "What to put in its place, in which $1 is a regular expression's first group; nothing if absent.",
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "regex": {
+                              "description": "Whether the pattern is a regular expression; false if absent.",
+                              "anyOf": [
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["of", "pattern"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["replace"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "pad_start": {
+                      "description": "A string padded at the start to a length.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "of": {
+                              "description": "The string.",
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "length": {
+                              "description": "The length to pad to; a string already as long is left as it is.",
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "with": {
+                              "description": "What to pad with, repeated and cut to fit; a space if absent.",
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["of", "length"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["pad_start"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "pad_end": {
+                      "description": "A string padded at the end to a length.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "of": {
+                              "description": "The string.",
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "length": {
+                              "description": "The length to pad to; a string already as long is left as it is.",
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "with": {
+                              "description": "What to pad with, repeated and cut to fit; a space if absent.",
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["of", "length"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["pad_end"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "url_encode": {
+                      "description": "A string percent-encoded as UTF-8 for a URL, leaving only letters, digits and - . _ ~ as they are.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["url_encode"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "url_decode": {
+                      "description": "A percent-encoded string decoded; a malformed one fails. A + stays a +.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["url_decode"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "to_number": {
+                      "description": "A number read from a string such as 42, -1.5 or 2e3, as an integer when it is one; a number is left as it is, and anything else fails.",
+                      "$ref": "#/$defs/value"
+                    }
+                  },
+                  "required": ["to_number"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "from_number": {
+                      "description": "A number as plain text, without grouping or an exponent, the same in every locale; `text` writes numbers for a locale.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "number": {
+                              "description": "The number.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "places": {
+                              "description": "Exactly how many digits to write after the decimal point, rounding the rest; as many as it has if absent.",
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 20
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            },
+                            "rounding": {
+                              "description": "How to round digits that aren't kept, as `math.round` does; half_up if absent.",
+                              "anyOf": [
+                                {
+                                  "enum": ["ceiling", "floor", "down", "up", "half_even", "half_down", "half_up"]
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["number"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["from_number"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "uuid": {
+                      "description": "A random version 4 UUID, in lower case, made afresh each time the expression is computed. Its spec is an empty map.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {},
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["uuid"],
+                  "additionalProperties": false
+                }
+              ]
             },
             "text": {
               "description": "Display text: a `price`, `date`, `interval`, `duration` or `number` written for a locale, or strings joined with `join`.",

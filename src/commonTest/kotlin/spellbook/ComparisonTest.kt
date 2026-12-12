@@ -59,4 +59,15 @@ class ComparisonTest {
         )
         assertJson(true, compute(comparison))
     }
+
+    @Test
+    fun `starting and ending ignoring case`() {
+        fun compare(operation: String, first: Any?, second: Any?, not: Boolean = false) =
+            compute(returns("comparison", mapOf(operation to mapOf("first_operand" to first, "second_operand" to second, "not" to not))))
+        assertJson(true, compare("starting", "Hello world", "hello"))
+        assertJson(false, compare("starting", "Hello world", "world"))
+        assertJson(true, compare("ending", "Hello world", "WORLD"))
+        assertJson(true, compare("ending", "Hello world", "Hello", not = true))
+        kotlin.test.assertFailsWith<ComputeException> { compare("starting", 12, "1") }
+    }
 }

@@ -137,7 +137,7 @@ The lists in `together` interleaved, one element of each per group, up to the sh
 
 ### `comparison`
 
-Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `containing` (the first contains the second, ignoring case), `greater` or `less`.
+Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `containing`, `starting` or `ending` (the first contains, starts with or ends with the second, ignoring case), `greater` or `less`.
 
 One of:
 
@@ -164,6 +164,20 @@ One of:
 
 | Field | Type | Required | Expression | Description |
 |---|---|---|---|---|
+| `starting` | {first_operand, second_operand, not?} | yes | no | The operands to compare. |
+| `starting.first_operand` | any | yes | yes | The first operand. |
+| `starting.second_operand` | any | yes | yes | The second operand. |
+| `starting.not` | boolean | no | yes | Negate the answer. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `ending` | {first_operand, second_operand, not?} | yes | no | The operands to compare. |
+| `ending.first_operand` | any | yes | yes | The first operand. |
+| `ending.second_operand` | any | yes | yes | The second operand. |
+| `ending.not` | boolean | no | yes | Negate the answer. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
 | `greater` | {first_operand, second_operand, not?} | yes | no | The operands to compare. |
 | `greater.first_operand` | any | yes | yes | The first operand. |
 | `greater.second_operand` | any | yes | yes | The second operand. |
@@ -186,7 +200,7 @@ The number of elements in a list, entries in a map or characters in a string; 0 
 
 ### `date`
 
-A date, from seconds `since` the Unix epoch or `from` an ISO 8601 string.
+A date, from seconds `since` the Unix epoch, `from` an ISO 8601 string, a `date` as it is, or `now`, the time when the expression is computed; with days, hours, minutes or seconds added (`plus`) or taken away (`minus`).
 
 One of:
 
@@ -194,11 +208,59 @@ One of:
 |---|---|---|---|---|
 | `since` | {epoch} | yes | yes | Seconds since the Unix epoch. |
 | `since.epoch` | number | yes | yes | Seconds since 1970-01-01. |
+| `plus` | {days?, hours?, minutes?, seconds?} | no | yes | A length of time to add. A day is 24 hours, whatever the time zone does. |
+| `plus.days` | number | no | yes | How many days; may be negative or a fraction. |
+| `plus.hours` | number | no | yes | How many hours; may be negative or a fraction. |
+| `plus.minutes` | number | no | yes | How many minutes; may be negative or a fraction. |
+| `plus.seconds` | number | no | yes | How many seconds; may be negative or a fraction. |
+| `minus` | {days?, hours?, minutes?, seconds?} | no | yes | A length of time to take away. |
+| `minus.days` | number | no | yes | How many days; may be negative or a fraction. |
+| `minus.hours` | number | no | yes | How many hours; may be negative or a fraction. |
+| `minus.minutes` | number | no | yes | How many minutes; may be negative or a fraction. |
+| `minus.seconds` | number | no | yes | How many seconds; may be negative or a fraction. |
 
 | Field | Type | Required | Expression | Description |
 |---|---|---|---|---|
 | `from` | {iso} | yes | yes | An ISO 8601 string. |
 | `from.iso` | string | yes | yes | An ISO 8601 date, such as 2024-01-01T00:00:00Z. |
+| `plus` | {days?, hours?, minutes?, seconds?} | no | yes | A length of time to add. A day is 24 hours, whatever the time zone does. |
+| `plus.days` | number | no | yes | How many days; may be negative or a fraction. |
+| `plus.hours` | number | no | yes | How many hours; may be negative or a fraction. |
+| `plus.minutes` | number | no | yes | How many minutes; may be negative or a fraction. |
+| `plus.seconds` | number | no | yes | How many seconds; may be negative or a fraction. |
+| `minus` | {days?, hours?, minutes?, seconds?} | no | yes | A length of time to take away. |
+| `minus.days` | number | no | yes | How many days; may be negative or a fraction. |
+| `minus.hours` | number | no | yes | How many hours; may be negative or a fraction. |
+| `minus.minutes` | number | no | yes | How many minutes; may be negative or a fraction. |
+| `minus.seconds` | number | no | yes | How many seconds; may be negative or a fraction. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `date` | date | yes | yes | A date, such as one computed elsewhere. |
+| `plus` | {days?, hours?, minutes?, seconds?} | no | yes | A length of time to add. A day is 24 hours, whatever the time zone does. |
+| `plus.days` | number | no | yes | How many days; may be negative or a fraction. |
+| `plus.hours` | number | no | yes | How many hours; may be negative or a fraction. |
+| `plus.minutes` | number | no | yes | How many minutes; may be negative or a fraction. |
+| `plus.seconds` | number | no | yes | How many seconds; may be negative or a fraction. |
+| `minus` | {days?, hours?, minutes?, seconds?} | no | yes | A length of time to take away. |
+| `minus.days` | number | no | yes | How many days; may be negative or a fraction. |
+| `minus.hours` | number | no | yes | How many hours; may be negative or a fraction. |
+| `minus.minutes` | number | no | yes | How many minutes; may be negative or a fraction. |
+| `minus.seconds` | number | no | yes | How many seconds; may be negative or a fraction. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `now` | {} | yes | yes | The current time, read when the expression is computed; it doesn't compute again by itself as time passes. Its spec is an empty map. |
+| `plus` | {days?, hours?, minutes?, seconds?} | no | yes | A length of time to add. A day is 24 hours, whatever the time zone does. |
+| `plus.days` | number | no | yes | How many days; may be negative or a fraction. |
+| `plus.hours` | number | no | yes | How many hours; may be negative or a fraction. |
+| `plus.minutes` | number | no | yes | How many minutes; may be negative or a fraction. |
+| `plus.seconds` | number | no | yes | How many seconds; may be negative or a fraction. |
+| `minus` | {days?, hours?, minutes?, seconds?} | no | yes | A length of time to take away. |
+| `minus.days` | number | no | yes | How many days; may be negative or a fraction. |
+| `minus.hours` | number | no | yes | How many hours; may be negative or a fraction. |
+| `minus.minutes` | number | no | yes | How many minutes; may be negative or a fraction. |
+| `minus.seconds` | number | no | yes | How many seconds; may be negative or a fraction. |
 
 ### `either`
 
@@ -246,6 +308,91 @@ Spec: list of any.
 | `copy[].value` | any | yes | yes | The value to copy. |
 | `copy[].to` | key path | yes | yes | Where to put it; an empty path replaces the whole value. |
 
+### `math`
+
+Arithmetic: `add`, `subtract`, `multiply`, `divide`, `modulo`, `power`, `negate`, `round`, `clamp` or `interpolate`; totals of a list with `sum`, `average`, `min` or `max`; or a `random` integer. Integers in give an integer out when the answer is whole.
+
+One of:
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `add` | list of number | yes | yes | Numbers to add up; 0 if there are none. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `subtract` | list of number, at least 2 | yes | yes | Two numbers: the number, then the number to take from it. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `multiply` | list of number | yes | yes | Numbers to multiply together; 1 if there are none. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `divide` | list of number, at least 2 | yes | yes | Two numbers: the dividend, then the divisor, which may not be 0. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `modulo` | list of number, at least 2 | yes | yes | Two numbers: the dividend, then the divisor, which may not be 0; the answer has the divisor's sign, so -1 modulo 3 is 2. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `power` | list of number, at least 2 | yes | yes | Two numbers: the base, then the exponent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `negate` | number | yes | yes | The number to negate. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `round` | {value, places?, rounding?} | yes | yes | A number rounded to decimal places, as written in decimal, so 1.005 rounds to 1.01. |
+| `round.value` | number | yes | yes | The number to round. |
+| `round.places` | integer from -20 to 20 | no | yes | Digits to keep after the decimal point, or before it when negative, so -2 rounds to hundreds; 0 if absent, which gives an integer. |
+| `round.rounding` | `ceiling` or `floor` or `down` or `up` or `half_even` or `half_down` or `half_up` | no | yes | How to round: ceiling, floor, down (towards zero), up (away from zero), half_even, half_down or half_up (halves away from zero); half_up if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `clamp` | {value, min, max} | yes | yes | A number kept between a least and a most value. |
+| `clamp.value` | number | yes | yes | The number. |
+| `clamp.min` | number | yes | yes | The least it may be. |
+| `clamp.max` | number | yes | yes | The most it may be; not less than min. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `interpolate` | {from, to, amount} | yes | yes | The number an amount of the way between two others. |
+| `interpolate.from` | number | yes | yes | The value at amount 0. |
+| `interpolate.to` | number | yes | yes | The value at amount 1. |
+| `interpolate.amount` | number | yes | yes | How far from `from` to `to`, usually from 0 to 1; outside that it extrapolates. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `sum` | list of number or {array, key_path} | yes | yes | Numbers, or elements to read a number from at a key path, to add up; 0 if there are none. |
+| `sum.array` | list of any | yes | yes | The elements. |
+| `sum.key_path` | key path | no | yes | Where to find the number in each element; the element itself if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `average` | list of number or {array, key_path} | yes | yes | Numbers, or elements to read a number from at a key path, to take the mean of; fails if there are none. |
+| `average.array` | list of any | yes | yes | The elements. |
+| `average.key_path` | key path | no | yes | Where to find the number in each element; the element itself if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `min` | list of number or {array, key_path} | yes | yes | Numbers, or elements to read a number from at a key path, to find the least of; fails if there are none. |
+| `min.array` | list of any | yes | yes | The elements. |
+| `min.key_path` | key path | no | yes | Where to find the number in each element; the element itself if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `max` | list of number or {array, key_path} | yes | yes | Numbers, or elements to read a number from at a key path, to find the greatest of; fails if there are none. |
+| `max.array` | list of any | yes | yes | The elements. |
+| `max.key_path` | key path | no | yes | Where to find the number in each element; the element itself if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `random` | {min, max} | yes | yes | A random integer from min to max, both included, drawn afresh each time the expression is computed. |
+| `random.min` | integer | yes | yes | The least it may be. |
+| `random.max` | integer | yes | yes | The most it may be; not less than min. |
+
 ### `number`
 
 The `abs`, `ceil` or `floor` of a number. Integers stay integers.
@@ -271,6 +418,99 @@ The number of seconds `from` one date `to` another.
 |---|---|---|---|---|
 | `from` | date | yes | yes | The earlier date. |
 | `to` | date | yes | yes | The later date. |
+
+### `string`
+
+Strings: `concat`, `template`, `uppercase`, `lowercase`, `capitalise`, `titlecase`, `trim`, `slice`, `split`, `replace`, `pad_start`, `pad_end`, `url_encode`, `url_decode`, `to_number`, `from_number` or a random `uuid`. Numbers, booleans, dates and null join in as plain text: 3 not 3.0, null as nothing.
+
+One of:
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `concat` | list of any | yes | yes | Values joined end to end, each as plain text; a list or map fails. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `template` | string | yes | yes | Text with placeholders in braces, such as Hello {name}, each replaced by its value as plain text. A placeholder may be a key path with dots, such as {user.name}. Write {{ and }} for braces themselves. |
+| `values` | map of any | no | yes | The values of the placeholders, each of which may be an expression. A placeholder without a value fails. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `uppercase` | string | yes | yes | A string in capitals. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `lowercase` | string | yes | yes | A string in small letters. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `capitalise` | string | yes | yes | A string with its first letter a capital, and the rest as it is. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `titlecase` | string | yes | yes | A string with the first letter of each word a capital, and the rest as it is. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `trim` | string | yes | yes | A string without white space at either end. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `slice` | {of, from?, to?} | yes | yes | The part of a string from one position up to but not including another, clamped to the string, as `array_slice` does. |
+| `slice.of` | string | yes | yes | The string. |
+| `slice.from` | integer | no | yes | The first position; 0 if absent. |
+| `slice.to` | integer | no | yes | The position to stop before; the end if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `split` | {of, separator} | yes | yes | The parts of a string between separators, as a list. |
+| `split.of` | string | yes | yes | The string. |
+| `split.separator` | string | yes | yes | What separates the parts; an empty string splits into characters. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `replace` | {of, pattern, with?, regex?} | yes | yes | A string with every match of a pattern replaced. |
+| `replace.of` | string | yes | yes | The string. |
+| `replace.pattern` | string | yes | yes | What to replace: text as it is, or a regular expression when `regex` is true. |
+| `replace.with` | string | no | yes | What to put in its place, in which $1 is a regular expression's first group; nothing if absent. |
+| `replace.regex` | boolean | no | yes | Whether the pattern is a regular expression; false if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `pad_start` | {of, length, with?} | yes | yes | A string padded at the start to a length. |
+| `pad_start.of` | string | yes | yes | The string. |
+| `pad_start.length` | integer ≥ 0 | yes | yes | The length to pad to; a string already as long is left as it is. |
+| `pad_start.with` | string | no | yes | What to pad with, repeated and cut to fit; a space if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `pad_end` | {of, length, with?} | yes | yes | A string padded at the end to a length. |
+| `pad_end.of` | string | yes | yes | The string. |
+| `pad_end.length` | integer ≥ 0 | yes | yes | The length to pad to; a string already as long is left as it is. |
+| `pad_end.with` | string | no | yes | What to pad with, repeated and cut to fit; a space if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `url_encode` | string | yes | yes | A string percent-encoded as UTF-8 for a URL, leaving only letters, digits and - . _ ~ as they are. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `url_decode` | string | yes | yes | A percent-encoded string decoded; a malformed one fails. A + stays a +. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `to_number` | any | yes | yes | A number read from a string such as 42, -1.5 or 2e3, as an integer when it is one; a number is left as it is, and anything else fails. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `from_number` | {number, places?, rounding?} | yes | yes | A number as plain text, without grouping or an exponent, the same in every locale; `text` writes numbers for a locale. |
+| `from_number.number` | number | yes | yes | The number. |
+| `from_number.places` | integer from 0 to 20 | no | yes | Exactly how many digits to write after the decimal point, rounding the rest; as many as it has if absent. |
+| `from_number.rounding` | `ceiling` or `floor` or `down` or `up` or `half_even` or `half_down` or `half_up` | no | yes | How to round digits that aren't kept, as `math.round` does; half_up if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `uuid` | {} | yes | yes | A random version 4 UUID, in lower case, made afresh each time the expression is computed. Its spec is an empty map. |
 
 ### `text`
 
@@ -370,7 +610,7 @@ Read fields by name, as `string(spec, "name")` does, so that a failure says whic
 
 A keyword whose value hasn't arrived yet, such as data still on its way, calls `loading("what")`. A `default` applies, so content can show a placeholder, but `exists`, `count` and `either` don't decide anything on a value that is loading: they pass it on, and the caller sees `ComputeException.loading`, so it knows to compute again once the value arrives.
 
-Evaluation is synchronous and pure, and a `Compute` can be shared between threads. Reading a store, with `from`, and fetching, with `http`, are in [Reactive](#reactive). Keywords that fetch for each element (`each`), need a vocabulary (`language`, `dynamic`) or depend on the platform (`as`, `text`) are not here yet.
+Evaluation is synchronous, and a `Compute` can be shared between threads. It is pure, except for `date`'s `now`, `math`'s `random` and `string`'s `uuid`, which read the clock or draw at random when the expression is computed. They don't compute again by themselves: `now` stays the time it was read until something computes the expression again. Reading a store, with `from`, and fetching, with `http`, are in [Reactive](#reactive). Keywords that fetch for each element (`each`), need a vocabulary (`language`, `dynamic`) or depend on the platform (`as`) are not here yet.
 
 ## Text
 
@@ -404,6 +644,88 @@ The JVM and Apple's platforms agree on most text, but not all of it, since each 
 - On Apple's platforms, `text` uses NSNumberFormatter, NSDateFormatter, NSDateIntervalFormatter and NSDateComponentsFormatter, in every language they know.
 - On the JVM, it uses java.text and java.time. The JDK has no interval, duration, spelt-out or ordinal formatter, so Spellbook writes those itself: durations, spelt-out numbers and ordinals are in English whatever the locale, and intervals write what two dates share once only for styles with a month name (medium and long), joining the rest in full. A `plural` price uses the currency's display name, which the JDK doesn't make plural (100.50 British Pound).
 - Small differences remain where the platforms' locale data differ, such as how a date is joined to its time (12 Dec 2026, 14:30 on the JVM, 12 Dec 2026 at 14:30 on Apple's platforms) or which yen sign Japanese uses. Patterns are Unicode date patterns, and letters beyond the common ones (`y`, `M`, `L`, `d`, `E`, `a`, `h`, `H`, `m`, `s`, `z`) may differ; the JVM fails on a letter it doesn't know, where Apple's platforms write it as they see fit.
+
+## Maths
+
+`math` does arithmetic. Each spec names one operation, and every number in it may be an expression:
+
+```json
+{"{returns}": {"math": {"sum": {"array": [{"price": 3.5}, {"price": 2.25}], "key_path": ["price"]}}}, "default": 0}
+```
+
+| Spec | Gives |
+|---|---|
+| `{"add": [1, 2, 3]}` | 6 |
+| `{"subtract": [10, 3]}` | 7 |
+| `{"multiply": [2, 3, 4]}` | 24 |
+| `{"divide": [6, 3]}` | 2 |
+| `{"divide": [7, 2]}` | 3.5 |
+| `{"modulo": [-1, 3]}` | 2 |
+| `{"power": [2, 10]}` | 1024 |
+| `{"negate": 5}` | -5 |
+| `{"round": {"value": 3.14159, "places": 2}}` | 3.14 |
+| `{"round": {"value": 2.5, "rounding": "half_even"}}` | 2 |
+| `{"round": {"value": 1234, "places": -2}}` | 1200 |
+| `{"clamp": {"value": 15, "min": 0, "max": 10}}` | 10 |
+| `{"interpolate": {"from": 0, "to": 10, "amount": 0.25}}` | 2.5 |
+| `{"sum": {"array": [{"price": 3.5}, {"price": 2.25}], "key_path": ["price"]}}` | 5.75 |
+| `{"average": [1, 2, 3, 4]}` | 2.5 |
+| `{"max": [3, 3.5, 2]}` | 3.5 |
+| `{"random": {"min": 1, "max": 6}}` | 1 to 6 |
+
+`add` and `multiply` take any number of numbers. `subtract`, `divide`, `modulo` and `power` take two, in the order they are written in a formula. `sum`, `average`, `min` and `max` total a list of numbers, or a list of anything with a number at the same `key_path` in each, such as the prices in a basket, which may itself be computed by `array_map` or `array_filter`.
+
+Integers in give an integer out when the answer is whole: 6 divided by 3 is 2, but 7 divided by 2 is 3.5. A number with a fraction gives a fraction, as `number` does, except that `round` to no places gives an integer. An integer too big for a `Long` becomes a `Double` rather than overflowing.
+
+`round` rounds the number as written in decimal, so 1.005 to two places is 1.01, though the double nearest 1.005 is a little less. It rounds halves away from zero (`half_up`) unless given a `rounding`, as people round by hand; `text`, which follows the platforms' formatters, rounds `half_even`. `modulo`'s answer has the divisor's sign, so it counts round a cycle: -1 modulo 3 is 2.
+
+Dividing by zero, a number that isn't one, an answer that isn't finite (such as 10 to the power 400), the `average`, `min` or `max` of nothing, and an element without a number at the key path all fail, so the `default` applies.
+
+## Strings
+
+`string` builds strings and takes them apart, the same in every locale:
+
+```json
+{"{returns}": {"string": {"template": "Hello {name}, you have {count} items", "values": {"name": "Ada", "count": 3}}}}
+```
+
+| Spec | Gives |
+|---|---|
+| `{"concat": ["Total: ", 12.5, " for ", 3, " items"]}` | Total: 12.5 for 3 items |
+| `{"template": "Hello {user.name}", "values": {"user": {"name": "Ada"}}}` | Hello Ada |
+| `{"uppercase": "hello"}` | HELLO |
+| `{"lowercase": "HELLO"}` | hello |
+| `{"capitalise": "hello world"}` | Hello world |
+| `{"titlecase": "hello world"}` | Hello World |
+| `{"trim": "  hello  "}` | hello |
+| `{"slice": {"of": "hello", "from": 1, "to": 4}}` | ell |
+| `{"split": {"of": "a,b,c", "separator": ","}}` | ["a", "b", "c"] |
+| `{"replace": {"of": "a.b.c", "pattern": ".", "with": "-"}}` | a-b-c |
+| `{"replace": {"of": "12-12-2026", "pattern": "(\\d+)-(\\d+)-(\\d+)", "with": "$3/$2/$1", "regex": true}}` | 2026/12/12 |
+| `{"pad_start": {"of": "7", "length": 3, "with": "0"}}` | 007 |
+| `{"pad_end": {"of": "ab", "length": 4, "with": "."}}` | ab.. |
+| `{"url_encode": "café & cake"}` | caf%C3%A9%20%26%20cake |
+| `{"url_decode": "caf%C3%A9"}` | café |
+| `{"to_number": "42"}` | 42 |
+| `{"from_number": {"number": 3.1, "places": 2}}` | 3.10 |
+| `{"uuid": {}}` | a random UUID, such as 0f8e3a8c-… |
+
+Numbers, booleans, dates and null join into a string as plain text, in `concat` and `template` alike: a whole number without a trailing .0, a fraction without an exponent, true or false, a date in ISO 8601, and null as nothing. A list or map has no plain text, so it fails. A placeholder in a `template` is a name in `values`, or a key path into one with dots, as in `{user.name}` or `{scores.0}`; a placeholder without a value fails, and `{{` and `}}` write braces. Each value may be an expression, and only those the template uses are computed.
+
+`replace` replaces text as it is, unless `regex` is true. `to_number` reads a number written plainly, such as 42, -1.5 or 2e3, and fails on anything else, such as 1,000, so its `default` applies. `from_number` writes a number plainly with exactly `places` digits after the point, rounding `half_up` as `math.round` does; `text` writes numbers for a locale. Positions in `slice` and lengths in padding count UTF-16 code units, as `count` does. Whether a string starts or ends with another is a `comparison`: `starting` and `ending`, which ignore case as `containing` does.
+
+## Dates
+
+`date` makes a date from seconds `since` the epoch, `from` an ISO 8601 string, a `date` as it is (such as one read from data), or `now`, and adds a length of time with `plus` or takes one away with `minus`, in days, hours, minutes and seconds:
+
+```json
+{"{returns}": {"date": {"now": {}, "plus": {"days": 7}}}}
+{"{returns}": {"date": {"date": "2026-12-12T14:30:00Z", "minus": {"hours": 1, "minutes": 30}}}}
+```
+
+A day is 24 hours, whatever the clocks do in a time zone; months and years, which need a calendar, aren't here. `seconds` measures between two dates, and `comparison` orders them.
+
+`now` is the time when the expression is computed. Computing is pure otherwise, so `now` doesn't move on by itself: content that counts down needs something to compute it again, and `Reactive`, which computes again only when a route changes, doesn't yet.
 
 ## Reactive
 

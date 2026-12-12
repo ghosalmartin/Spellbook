@@ -1,6 +1,9 @@
 package spellbook
 
+import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Instant
+import kotlin.time.toDuration
 
 /**
  * The standard keywords. Each reads its spec's fields by name through the [Context], so any field may itself be an
@@ -243,19 +246,20 @@ public object Keywords {
     }
 
     /**
-     * `comparison`: one of `equal`, `matching`, `greater` or `less`, with `first_operand`, `second_operand` and an
-     * optional `not`. `matching` is true when the second operand, a regular expression, matches part of the first.
+     * `comparison`: one of `equal`, `matching`, `containing`, `starting`, `ending`, `greater` or `less`, with
+     * `first_operand`, `second_operand` and an optional `not`. `matching` is true when the second operand, a regular
+     * expression, matches part of the first; `containing`, `starting` and `ending` ignore case.
      */
     public val comparison: Keyword = keyword(
         Signature(
-            "Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `containing` (the first contains the second, ignoring case), `greater` or `less`.",
-            Shape.OneOf(listOf("equal", "matching", "containing", "greater", "less").map { op ->
+            "Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `containing`, `starting` or `ending` (the first contains, starts with or ends with the second, ignoring case), `greater` or `less`.",
+            Shape.OneOf(listOf("equal", "matching", "containing", "starting", "ending", "greater", "less").map { op ->
                 Shape.Fields(required(op, operands, "The operands to compare.", computed = false))
             }),
         ),
     ) { spec ->
         val operation = (spec as? Map<*, *>)?.keys?.singleOrNull() as? String
-            ?: return@keyword failed { "Expected one of equal, matching, containing, greater or less but got ${spec.describe()}" }
+            ?: return@keyword failed { "Expected one of equal, matching, containing, starting, ending, greater or less but got ${spec.describe()}" }
         if (operation !in comparisons) return@keyword failed { "Unknown comparison $operation" }.let { evaluation.within(operation) }
         val operands = spec[operation]
         val left = attempt(operands, "first_operand")
@@ -276,6 +280,12 @@ public object Keywords {
             "containing" ->
                 if (left !is String || right !is String) failed { "Containing needs two strings but got ${left.describe()} and ${right.describe()}" }
                 else left.contains(right, ignoreCase = true)
+            "starting" ->
+                if (left !is String || right !is String) failed { "Starting needs two strings but got ${left.describe()} and ${right.describe()}" }
+                else left.startsWith(right, ignoreCase = true)
+            "ending" ->
+                if (left !is String || right !is String) failed { "Ending needs two strings but got ${left.describe()} and ${right.describe()}" }
+                else left.endsWith(right, ignoreCase = true)
             "greater", "less" -> {
                 // A date also compares with a number of seconds since 1970 or an ISO 8601 string. NaN has no order.
                 val order = compareJson(left, right)
@@ -287,7 +297,7 @@ public object Keywords {
         if (answer === Failed) evaluation.within(operation) else answer != not
     }
 
-    private val comparisons = setOf("equal", "matching", "containing", "greater", "less")
+    private val comparisons = setOf("equal", "matching", "containing", "starting", "ending", "greater", "less")
 
     /** `map`: copies values computed from `src` into `dst` (which defaults to `src`) at the given key paths. */
     public val map: Keyword = keyword(
@@ -577,28 +587,53 @@ public object Keywords {
         }
     }
 
-    /** `date`: a date `since` the Unix `epoch` (seconds), or `from` an `iso` 8601 string. */
+    private val duration = Shape.Fields(
+        DurationUnit.entries.map { unit -> optional(unit.label, Shape.Number, "How many ${unit.label}; may be negative or a fraction.") },
+    )
+
+    private val shift = listOf(
+        optional("plus", duration, "A length of time to add. A day is 24 hours, whatever the time zone does."),
+        optional("minus", duration, "A length of time to take away."),
+    )
+
+    private val dates = listOf("since", "from", "date", "now")
+
+    /**
+     * `date`: a date `since` the Unix `epoch` (seconds), `from` an `iso` 8601 string, a `date` as it is, or `now`,
+     * with an optional length of time added (`plus`) or taken away (`minus`).
+     */
     public val date: Keyword = keyword(
         Signature(
-            "A date, from seconds `since` the Unix epoch or `from` an ISO 8601 string.",
+            "A date, from seconds `since` the Unix epoch, `from` an ISO 8601 string, a `date` as it is, or `now`, the time when the expression is computed; with days, hours, minutes or seconds added (`plus`) or taken away (`minus`).",
             Shape.OneOf(
-                Shape.Fields(required("since", Shape.Fields(required("epoch", Shape.Number, "Seconds since 1970-01-01.")), "Seconds since the Unix epoch.")),
-                Shape.Fields(required("from", Shape.Fields(required("iso", Shape.Text, "An ISO 8601 date, such as 2024-01-01T00:00:00Z.")), "An ISO 8601 string.")),
+                Shape.Fields(listOf(required("since", Shape.Fields(required("epoch", Shape.Number, "Seconds since 1970-01-01.")), "Seconds since the Unix epoch.")) + shift),
+                Shape.Fields(listOf(required("from", Shape.Fields(required("iso", Shape.Text, "An ISO 8601 date, such as 2024-01-01T00:00:00Z.")), "An ISO 8601 string.")) + shift),
+                Shape.Fields(listOf(required("date", Shape.Date, "A date, such as one computed elsewhere.")) + shift),
+                Shape.Fields(listOf(required("now", Shape.Fields(), "The current time, read when the expression is computed; it doesn't compute again by itself as time passes. Its spec is an empty map.")) + shift),
             ),
         ),
     ) { spec ->
-        when {
-            spec.has("since") -> field(spec, "since") { since ->
+        val present = dates.filter { spec.has(it) }
+        if (present.size != 1) fail("Expected one of since.epoch (seconds since 1970), from.iso (an ISO 8601 string), date or now")
+        val date = when (present.single()) {
+            "since" -> field(spec, "since") { since ->
                 val epoch = double(map(since), "epoch")
                 if (!epoch.isFinite()) fail { "Expected a finite number of seconds but got $epoch" }
                 epochPlusSeconds(epoch)
             }
-            spec.has("from") -> field(spec, "from") { from ->
+            "from" -> field(spec, "from") { from ->
                 val iso = string(map(from), "iso")
                 runCatching { Instant.parse(iso) }.getOrElse { fail { "Not an ISO 8601 date: ${iso.describe()}" } }
             }
-            else -> fail("Expected since.epoch (seconds since 1970) or from.iso (an ISO 8601 string)")
+            "date" -> instant(spec, "date")
+            else -> field(spec, "now") { now ->
+                if (map(now).isNotEmpty()) fail { "Expected an empty map but got ${now.describe()}" }
+                Clock.System.now()
+            }
         }
+        val plus = if (spec.has("plus")) field(spec, "plus") { length(it) } else Duration.ZERO
+        val minus = if (spec.has("minus")) field(spec, "minus") { length(it) } else Duration.ZERO
+        if (plus == Duration.ZERO && minus == Duration.ZERO) date else date + plus - minus
     }
 
     /** `seconds`: the number of seconds `from` one date `to` another. */
@@ -622,6 +657,19 @@ public object Keywords {
      */
     public val text: Keyword = keyword(Text.signature) { spec -> with(Text) { compute(spec) } }
 
+    /**
+     * `math`: arithmetic (`add`, `subtract`, `multiply`, `divide`, `modulo`, `power`, `negate`), `round`, `clamp`,
+     * `interpolate`, totals of a list (`sum`, `average`, `min`, `max`) and a `random` integer. Integers in give an
+     * integer out when the answer is whole.
+     */
+    public val math: Keyword = keyword(Maths.signature) { spec -> with(Maths) { compute(spec) } }
+
+    /**
+     * `string`: strings joined (`concat`), filled in (`template`), changed (case, `trim`, `slice`, `replace`, padding,
+     * URL encoding), split, read as a number or written from one, or a random `uuid`.
+     */
+    public val string: Keyword = keyword(Strings.signature) { spec -> with(Strings) { compute(spec) } }
+
     public val standard: Map<String, Keyword> = mapOf(
         "any" to any,
         "array_filter" to arrayFilter,
@@ -640,13 +688,35 @@ public object Keywords {
         "item" to item,
         "list" to list,
         "map" to map,
+        "math" to math,
         "number" to number,
         "object" to `object`,
         "seconds" to seconds,
+        "string" to string,
         "text" to text,
         "this" to `this`,
         "yes" to yes,
     )
+}
+
+/** The length of time in a `date`'s `plus` or `minus`: days, hours, minutes and seconds, added up. */
+private fun Context.length(spec: Any?): Duration {
+    val fields = map(spec)
+    fields.keys.firstOrNull { key -> DurationUnit.entries.none { it.label == key } }?.let { fail { "Unknown unit $it; expected days, hours, minutes or seconds" } }
+    var total = Duration.ZERO
+    for (unit in DurationUnit.entries) {
+        if (!fields.has(unit.label)) continue
+        val n = number(fields, unit.label)
+        val of = when (unit) {
+            DurationUnit.Days -> kotlin.time.DurationUnit.DAYS
+            DurationUnit.Hours -> kotlin.time.DurationUnit.HOURS
+            DurationUnit.Minutes -> kotlin.time.DurationUnit.MINUTES
+            DurationUnit.Seconds -> kotlin.time.DurationUnit.SECONDS
+        }
+        total += if (n.isIntegral()) n.toLong().toDuration(of) else n.toDouble().toDuration(of)
+    }
+    if (total.isInfinite()) fail("Expected a length of time that fits in a date")
+    return total
 }
 
 private fun Context.order(name: Any?): Boolean = when (name) {

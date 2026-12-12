@@ -47,6 +47,21 @@ internal class SchemaTest {
         valid(returns("text", mapOf("price" to mapOf("amount" to 100, "currency" to "GBP", "trim_zero_cents" to true), "locale" to "en-GB")))
         valid(returns("text", mapOf("interval" to mapOf("from" to "2026-12-12T00:00:00Z", "to" to 1_797_206_400, "time_zone" to "Europe/London"))))
         valid(returns("text", mapOf("number" to mapOf("number" to returns("count", mapOf("of" to listOf(1))), "significant_digits" to mapOf("maximum" to 3)))))
+        valid(returns("math", mapOf("add" to listOf(1, returns("count", mapOf("of" to listOf(1))), 2.5))))
+        valid(returns("math", mapOf("divide" to listOf(7, 2))))
+        valid(returns("math", mapOf("round" to mapOf("value" to 1.005, "places" to 2, "rounding" to "half_even"))))
+        valid(returns("math", mapOf("sum" to listOf(1, 2))))
+        valid(returns("math", mapOf("sum" to mapOf("array" to listOf(mapOf("price" to 1)), "key_path" to listOf("price")))))
+        valid(returns("math", mapOf("max" to returns("list", listOf(1, 2)))))
+        valid(returns("math", mapOf("random" to mapOf("min" to 1, "max" to 6))))
+        valid(returns("string", mapOf("template" to "Hello {name}", "values" to mapOf("name" to returns("item", listOf("name"))))))
+        valid(returns("string", mapOf("concat" to listOf("a", 1, true, null))))
+        valid(returns("string", mapOf("replace" to mapOf("of" to "a.b", "pattern" to "\\.", "with" to "-", "regex" to true))))
+        valid(returns("string", mapOf("from_number" to mapOf("number" to 3.1, "places" to 2))))
+        valid(returns("string", mapOf("uuid" to emptyMap<String, Any?>())))
+        valid(returns("date", mapOf("now" to emptyMap<String, Any?>(), "plus" to mapOf("days" to 1, "hours" to 2.5))))
+        valid(returns("date", mapOf("date" to "2026-12-12T00:00:00Z", "minus" to mapOf("minutes" to 30))))
+        valid(returns("comparison", mapOf("starting" to mapOf("first_operand" to "Hello", "second_operand" to "he"))))
     }
 
     @Test
@@ -63,6 +78,16 @@ internal class SchemaTest {
         invalid(returns("text", mapOf("price" to mapOf("amount" to 1, "currency" to "GBP"), "date" to mapOf("date" to 0))))
         invalid(returns("text", mapOf("price" to mapOf("amount" to 1))))
         invalid(returns("text", mapOf("duration" to mapOf("seconds" to 1, "style" to "long"))))
+        invalid(returns("math", mapOf("add" to listOf(1), "negate" to 1)))
+        invalid(returns("math", mapOf("plus" to listOf(1, 2))))
+        invalid(returns("math", mapOf("add" to listOf(1, "2"))))
+        invalid(returns("math", mapOf("round" to mapOf("value" to 1.5, "rounding" to "sideways"))))
+        invalid(returns("math", mapOf("sum" to mapOf("array" to listOf(1), "of" to listOf("price")))))
+        invalid(returns("string", mapOf("uppercase" to 1)))
+        invalid(returns("string", mapOf("template" to "Hi", "value" to emptyMap<String, Any?>())))
+        invalid(returns("string", mapOf("uuid" to mapOf("version" to 4))))
+        invalid(returns("date", mapOf("date" to "2026-12-12T00:00:00Z", "plus" to mapOf("weeks" to 1))))
+        invalid(returns("date", mapOf("now" to emptyMap<String, Any?>(), "date" to 0)))
     }
 
     @Test
@@ -74,6 +99,9 @@ internal class SchemaTest {
         invalid(returns("either", emptyList<Any?>()))
         invalid(returns("item", listOf("a", -1)))
         invalid(returns("text", mapOf("number" to mapOf("number" to 1, "fraction_digits" to mapOf("maximum" to 21)))))
+        invalid(returns("math", mapOf("divide" to listOf(1))))
+        invalid(returns("math", mapOf("round" to mapOf("value" to 1, "places" to 21))))
+        invalid(returns("string", mapOf("pad_start" to mapOf("of" to "1", "length" to -1))))
         // An expression in their place is checked when it runs instead.
         valid(returns("array_group", mapOf("array" to listOf(1), "into" to mapOf("counts" to returns("this", mapOf("value" to listOf(0)))))))
         valid(returns("array_subscript", mapOf("index" to returns("count", mapOf("of" to listOf(1))), "of" to listOf(1, 2))))

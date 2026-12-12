@@ -15,8 +15,10 @@ package spellbook
  * Every field of a keyword's spec may itself be an expression, so expressions nest. Values are untyped JSON-like
  * trees: maps with string keys, lists, strings, booleans, numbers, `null`, and [kotlin.time.Instant] for dates.
  *
- * Evaluation is synchronous and pure. A keyword whose value hasn't arrived yet fails as [Context.loading], so that a
- * layer above can compute again when it has.
+ * Evaluation is synchronous, and pure except for the keywords that read the clock or draw at random when they are
+ * computed (`date`'s `now`, `math`'s `random` and `string`'s `uuid`), which don't compute again by themselves. A
+ * keyword whose value hasn't arrived yet fails as [Context.loading], so that a layer above can compute again when it
+ * has.
  */
 public class Compute(public val keywords: Map<String, Keyword> = standard) {
 
@@ -30,7 +32,7 @@ public class Compute(public val keywords: Map<String, Keyword> = standard) {
         public const val RETURNS: String = "{returns}"
         public const val DEFAULT: String = "default"
 
-        /** The standard keywords: logic, values and reshaping, all synchronous. */
+        /** The standard keywords: logic, values, arithmetic, text and reshaping, all synchronous. */
         public val standard: Map<String, Keyword> get() = Keywords.standard
     }
 }
