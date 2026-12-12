@@ -760,6 +760,8 @@ A `Source` is anything that streams the value at a route; the line above adapts 
 - **A source that fails fails its route.** If a route's stream throws or ends, `from` fails there, so a `default` or `either` takes over; the route isn't subscribed again while anything keeps reading it.
 - **Each route counts once.** However often a route is read, as `from` inside `array_filter` does, it is listened to once and a stored expression there is computed once. Changes that arrive together are computed together, a result equal to the last one isn't streamed again, and a collector that falls behind gets the latest.
 
+Cancelling the scope stops everything: every stream ends, and `send` returns false.
+
 `Reactive.vocabulary` is the keywords with `from`, `http` and `socket`, for `Schema.json(reactive.vocabulary)` and `Reference.markdown(reactive.vocabulary)`.
 
 ### `http`

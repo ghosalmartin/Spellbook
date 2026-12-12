@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -107,7 +108,8 @@ public sealed interface Computed {
  * [events] hears what expressions do beyond computing a value, such as `<action>.request.started`. It is called from
  * [scope], and what it does never changes what is computed: hand the event off rather than work on it there.
  *
- * The work runs in one coroutine in [scope], started by the first stream; cancel the scope to stop it.
+ * The work runs in one coroutine in [scope], started by the first stream; cancel the scope to stop it, which ends
+ * every stream, and after which [send] returns false.
  */
 public class Reactive(
     private val source: Source,
@@ -132,7 +134,22 @@ public class Reactive(
 
     private val inbox = Channel<Message>(Channel.UNLIMITED)
     private val graph = Graph()
-    private val started by lazy { scope.launch { graph.run() } }
+    private val started by lazy {
+        // However the work ends, cancelled with its scope or before it ever ran, nothing will read the inbox again:
+        // closing it makes send and stream give up rather than wait for ever.
+        scope.launch { graph.run() }.also { job -> job.invokeOnCompletion { shut() } }
+    }
+
+    private fun shut() {
+        inbox.close()
+        while (true) {
+            when (val message = inbox.tryReceive().getOrNull() ?: break) {
+                is Message.Send -> message.sent.complete(false)
+                is Message.Watch -> message.root.out.close()
+                else -> Unit
+            }
+        }
+    }
 
     /**
      * Streams what [expression] computes to: once when collected, then whenever it changes. Updates that arrive
@@ -149,19 +166,28 @@ public class Reactive(
     /**
      * Sends [message] on every socket to [url] that expressions read, such as for an action that content runs: text as
      * it is, or any other value as JSON. A socket that is reconnecting sends it once it is open again. False if no
-     * expression reads a socket to [url].
+     * expression reads a socket to [url], or once [scope] is cancelled.
      */
     public suspend fun send(url: String, message: Any?): Boolean {
         val text = message as? String ?: Json.write(message)
         started.start()
         val sent = CompletableDeferred<Boolean>()
-        inbox.send(Message.Send(url, text, sent))
+        try {
+            inbox.send(Message.Send(url, text, sent))
+        } catch (e: ClosedSendChannelException) {
+            return false
+        }
         return sent.await()
     }
 
     private fun streaming(root: Root): Flow<Computed> = flow {
         started.start()
-        inbox.send(Message.Watch(root))
+        try {
+            inbox.send(Message.Watch(root))
+        } catch (e: ClosedSendChannelException) {
+            // The scope is cancelled: there is nothing to stream.
+            return@flow
+        }
         try {
             for (computed in root.out) emit(computed)
         } finally {
@@ -325,8 +351,7 @@ public class Reactive(
                 for (subscription in subscriptions.values) subscription.job?.cancel()
                 for (fetch in fetches.values) fetch.job?.cancel()
                 for (socket in sockets.values) socket.job?.cancel()
-                // Nothing will send what is still waiting.
-                while (true) (inbox.tryReceive().getOrNull() ?: break).let { if (it is Message.Send) it.sent.complete(false) }
+                // What is still waiting in the inbox is answered as the work completes, in shut.
             }
         }
 

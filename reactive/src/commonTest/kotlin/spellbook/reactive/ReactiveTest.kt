@@ -1,6 +1,10 @@
 package spellbook.reactive
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -17,6 +21,7 @@ import spellbook.Keyword
 import spellbook.Schema
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
@@ -381,5 +386,27 @@ class ReactiveTest {
         backgroundScope.launch { reactive.stream(returns("from", listOf("prices", returns("item", listOf("id")))), mapOf("id" to "x")).toList(out) }
         settle()
         assertEquals(Computed.Value(3), out.last())
+    }
+
+    @Test
+    fun `once its scope is cancelled streams end and send returns false rather than hang`() = runTest {
+        store["n"] = 1
+        val scope = CoroutineScope(coroutineContext + Job())
+        val reactive = Reactive(store, scope = scope)
+        val running = backgroundScope.async { reactive.stream(from("n")).toList() }
+        settle()
+        scope.cancel()
+        settle()
+        assertEquals(listOf<Computed>(Computed.Value(1)), running.await())
+        assertEquals(emptyList(), reactive.stream(from("n")).toList())
+        assertFalse(reactive.send("wss://live.test/x", "hi"))
+    }
+
+    @Test
+    fun `a scope cancelled before anything streams ends streams at once`() = runTest {
+        val scope = CoroutineScope(coroutineContext + Job()).also { it.cancel() }
+        val reactive = Reactive(store, scope = scope)
+        assertEquals(emptyList(), reactive.stream(from("n")).toList())
+        assertFalse(reactive.send("wss://live.test/x", "hi"))
     }
 }
