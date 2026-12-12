@@ -220,7 +220,20 @@ public class Reactive(
         var computedAt = 0L
         var verifiedAt = -1L
         var stale = false
+
+        /** The requests and sockets it asked for when last computed, and those it asks for as it computes now. */
+        var frozen: Map<Asking, Frozen> = emptyMap()
+        var freezing: HashMap<Asking, Frozen>? = null
     }
+
+    /** Where in a node's expression a request or socket is asked for: the spec, by identity, and the current element. */
+    private class Asking(val spec: Any?, val element: Any?) {
+        override fun equals(other: Any?): Boolean = other is Asking && spec === other.spec && jsonEquals(element, other.element)
+        override fun hashCode(): Int = jsonHash(element)
+    }
+
+    /** A request or socket as asked for, what was read to ask for it, and the batch in which it was. */
+    private class Frozen(val asked: Any, val reads: Set<Node>, val at: Long)
 
     /** Something delivered from outside, by a coroutine of its own: a store route, or a response. */
     private abstract class Feed : Node() {
@@ -316,6 +329,8 @@ public class Reactive(
         private val remoteValues = HashMap<Route, Remote>()
         private val roots = LinkedHashSet<Root>()
         private val computing = ArrayList<Node>()
+        /** What each request or socket being asked for reads, innermost last, as [frozen] finds it. */
+        private val tracking = ArrayList<HashSet<Node>>()
         private val unread = LinkedHashSet<Node>()
         private var batch = 0L
         private var pending = 0
@@ -481,6 +496,7 @@ public class Reactive(
             // What it asks sockets to send is found again as it computes.
             for (read in before) if (read is Socket) read.sends.remove(node)
             computing += node
+            node.freezing = HashMap()
             val changed = try {
                 when (node) {
                     is Root -> {
@@ -499,6 +515,9 @@ public class Reactive(
                 }
             } finally {
                 computing.removeAt(computing.lastIndex)
+                // What it no longer asks for is forgotten.
+                node.frozen = node.freezing ?: emptyMap()
+                node.freezing = null
             }
             for (read in before) if (read !in node.reads) {
                 read.readers -= node
@@ -579,6 +598,7 @@ public class Reactive(
         /** Records that what is computing reads [node], and brings it up to date. */
         private fun <N : Node> depend(node: N): N {
             computing.lastOrNull()?.reads?.add(node)
+            for (reads in tracking) reads += node
             pull(node)
             return node
         }
@@ -604,6 +624,7 @@ public class Reactive(
 
         /** Stops reading what nothing reads any more, and unsubscribes from routes nothing reads. */
         private fun forget(node: Node) {
+            node.frozen = emptyMap()
             for (read in node.reads) {
                 read.readers -= node
                 unread += read
@@ -717,7 +738,7 @@ public class Reactive(
         /** The response to the request [spec] describes, fetched once for everything that reads it. */
         private fun Context.fetch(spec: Any?): Any? {
             val client = http ?: fail("No Http was given to Reactive, so `$HTTP` can't fetch")
-            val fetching = with(HttpSpec) { fetching(spec) }
+            val fetching = frozen(spec) { with(HttpSpec) { fetching(spec) } }
             val fetch = depend(fetches[fetching] ?: fetch(fetching, client))
             return when (val delivery = fetch.delivery) {
                 null -> loading("Waiting for $fetching")
@@ -726,10 +747,36 @@ public class Reactive(
             }
         }
 
+        /**
+         * What [spec] asks for, as [ask] computes it, or what it asked for last time if nothing it read has changed
+         * since. A request or socket with a random `uuid`, a `random` number or the time `now` in it would otherwise
+         * be a new one every time what reads it computes again, and so every response, or every message, would ask
+         * for another, for ever. Kept like this, what is impure is drawn afresh only when something else the request
+         * reads changes.
+         */
+        @Suppress("UNCHECKED_CAST")
+        private fun <T : Any> Context.frozen(spec: Any?, ask: Context.() -> T): T {
+            val reader = computing.lastOrNull() ?: return ask()
+            val reads = HashSet<Node>()
+            tracking += reads
+            val asked = try {
+                ask()
+            } finally {
+                tracking.removeAt(tracking.lastIndex)
+            }
+            val key = Asking(spec, if (hasElement) element else NoElement)
+            val before = reader.frozen[key]
+            // Asked for differently from the same inputs: the difference can only be what is impure, so it is kept.
+            val same = before != null && before.asked != asked && before.reads == reads && reads.all { it.changedAt <= before.at }
+            val kept = if (same) before!! else Frozen(asked, reads, batch)
+            reader.freezing?.put(key, kept)
+            return kept.asked as T
+        }
+
         /** The latest message from the socket [spec] describes, opened once for everything that reads it. */
         private fun Context.listen(spec: Any?): Any? {
             val client = this@Reactive.sockets ?: fail("No Sockets was given to Reactive, so `$SOCKET` can't connect")
-            val listening = with(SocketSpec) { listening(spec) }
+            val listening = frozen(spec) { with(SocketSpec) { listening(spec) } }
             val socket = depend(sockets[listening.connecting] ?: open(listening.connecting, client))
             computing.lastOrNull()?.let { reader -> socket.sends.getOrPut(reader) { LinkedHashSet() } += listening.sends }
             // Published as it is asked for, so that what it sends on opening is already there.

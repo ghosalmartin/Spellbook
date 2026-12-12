@@ -416,4 +416,14 @@ class SocketTest {
         assertEquals(Computed.Value("offline"), out.last())
         assertTrue("longer than the most" in events.first { it.first == "huge.socket.failed" }.second["error"] as String)
     }
+
+    @Test
+    fun `a socket that sends something random sends it once rather than again with every message`() = runTest {
+        val out = collecting(socket("wss://live.test/r", "send" to returns("object", mapOf("id" to returns("string", mapOf("uuid" to emptyMap<String, Any?>()))))))
+        then { connection.receive("1") }
+        then { connection.receive("2") }
+        assertEquals(Computed.Value(2), out.last())
+        assertEquals(1, connection.sent.size)
+        assertEquals(1, sockets.connections.size)
+    }
 }

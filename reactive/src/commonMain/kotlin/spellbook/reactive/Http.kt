@@ -108,7 +108,7 @@ internal object HttpSpec {
 
     private val header = Shape.Fields(
         required("name", Shape.Text, "The header's name."),
-        required("value", Shape.Text, "Its value. `{name}` placeholders are filled from the current element."),
+        required("value", Shape.Text, "Its value. `{name}` placeholders are filled from the current element. A line break fails."),
     )
 
     private val fields: List<Field> = listOf(
@@ -143,12 +143,7 @@ internal object HttpSpec {
             val request = map(value)
             val method = if (request.has("method")) string(request, "method").uppercase() else "GET"
             val url = field(request, "url") { with(Placeholders) { fill(string(it), "url", encode = true) } }
-            val headers = if (request.has("headers")) {
-                list(request, "headers") { header ->
-                    val fields = map(header)
-                    HttpHeader(string(fields, "name"), field(fields, "value") { with(Placeholders) { fill(string(it), "value", encode = false) } })
-                }
-            } else emptyList()
+            val headers = if (request.has("headers")) list(request, "headers") { header(it) } else emptyList()
             var body: String? = null
             var json = false
             if (request.has("body")) {
@@ -179,6 +174,20 @@ internal object HttpSpec {
     }
 
     const val CONTENT_TYPE = "Content-Type"
+
+    /**
+     * A header of a request or socket, its value's placeholders filled from the current element. A line break in its
+     * name or value fails: sent as it is, it would end the header and let content, or a value from the element, add
+     * headers of its own.
+     */
+    fun Context.header(spec: Any?): HttpHeader {
+        val fields = map(spec)
+        val name = field(fields, "name") { string(it).also { name -> if (name.isEmpty() || name.any { c -> c == '\r' || c == '\n' || c == ':' }) fail { "Expected a header name without a line break or a colon but got ${name.take(40)}" } } }
+        val value = field(fields, "value") {
+            with(Placeholders) { fill(string(it), "value", encode = false) }.also { value -> if (value.any { c -> c == '\r' || c == '\n' }) fail("Expected a header value without a line break") }
+        }
+        return HttpHeader(name, value)
+    }
 
     /** What `http` computes to for [response]: `error` is there only when something is wrong. */
     fun value(request: HttpRequest, response: HttpResponse): Map<String, Any?> {

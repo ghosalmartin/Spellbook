@@ -42,7 +42,7 @@ internal data class Connecting(val request: SocketRequest, val action: String?) 
 }
 
 /** What one read of `socket` asks for: the socket, what it sends on it, and how many messages it keeps. */
-internal class Listening(val connecting: Connecting, val sends: List<String>, val accumulate: Int?)
+internal data class Listening(val connecting: Connecting, val sends: List<String>, val accumulate: Int?)
 
 internal object SocketSpec {
 
@@ -51,7 +51,7 @@ internal object SocketSpec {
 
     private val header = Shape.Fields(
         required("name", Shape.Text, "The header's name."),
-        required("value", Shape.Text, "Its value. `{name}` placeholders are filled from the current element."),
+        required("value", Shape.Text, "Its value. `{name}` placeholders are filled from the current element. A line break fails."),
     )
 
     val signature = Signature(
@@ -69,12 +69,7 @@ internal object SocketSpec {
     /** What [spec] asks for, with placeholders filled from the current element. */
     fun Context.listening(spec: Any?): Listening {
         val url = field(spec, "url") { with(Placeholders) { fill(string(it), "url", encode = true) } }
-        val headers = if (spec.has("headers")) {
-            list(spec, "headers") { header ->
-                val fields = map(header)
-                HttpHeader(string(fields, "name"), field(fields, "value") { with(Placeholders) { fill(string(it), "value", encode = false) } })
-            }
-        } else emptyList()
+        val headers = if (spec.has("headers")) list(spec, "headers") { with(HttpSpec) { header(it) } } else emptyList()
         val protocols = if (spec.has("protocols")) list(spec, "protocols") { string(it) } else emptyList()
         val sends = if (spec.has("send")) {
             field(spec, "send") {

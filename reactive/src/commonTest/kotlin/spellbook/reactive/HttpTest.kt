@@ -490,4 +490,56 @@ class HttpTest {
     private companion object {
         val TIME = Instant.parse("2026-01-01T00:00:00Z")
     }
+
+    @Test
+    fun `a request with a random part is fetched once rather than again with every response`() = runTest {
+        store["token"] = "a"
+        val uuid = returns("string", mapOf("uuid" to emptyMap<String, Any?>()))
+        val request = returns("http", mapOf("request" to mapOf(
+            "url" to "https://api.test/id",
+            "headers" to listOf(mapOf("name" to "X-Request-Id", "value" to uuid), mapOf("name" to "Authorization", "value" to from("token"))),
+            "body" to returns("object", mapOf("at" to returns("date", mapOf("now" to emptyMap<String, Any?>())), "roll" to returns("math", mapOf("random" to mapOf("min" to 1, "max" to 1_000_000))))),
+        )))
+        val out = collecting(request)
+        then { http.respond("https://api.test/id", "[1]") }
+        assertEquals(listOf(1), out.last().value()["body"])
+        assertEquals(1, http.sent("https://api.test/id"))
+        assertEquals(0, http.inFlight)
+        // Something else it reads changing sends it again, once, with its random parts drawn afresh.
+        then { store["token"] = "b" }
+        assertEquals(2, http.sent("https://api.test/id"))
+        then { http.respond("https://api.test/id", "[2]") }
+        assertEquals(listOf(2), out.last().value()["body"])
+        assertEquals(2, http.sent("https://api.test/id"))
+        val ids = http.sent.map { request -> request.headers.first { it.name == "X-Request-Id" }.value }
+        assertTrue(ids[0] != ids[1])
+    }
+
+    @Test
+    fun `random requests for different elements stay apart`() = runTest {
+        val uuid = returns("string", mapOf("uuid" to emptyMap<String, Any?>()))
+        val each = returns("http", mapOf("request" to mapOf("url" to "https://api.test/{id}", "headers" to listOf(mapOf("name" to "X-Request-Id", "value" to uuid)))))
+        val out = collecting(returns("array_map", mapOf("over" to listOf(mapOf("id" to "a"), mapOf("id" to "b")), "copy" to listOf(mapOf("value" to each, "to" to emptyList<Any?>())))))
+        then { http.respond("https://api.test/a", "1") }
+        then { http.respond("https://api.test/b", "2") }
+        assertEquals(listOf(1, 2), assertIs<List<*>>(assertIs<Computed.Value>(out.last()).value).map { (it as Map<*, *>)["body"] })
+        assertEquals(1, http.sent("https://api.test/a"))
+        assertEquals(1, http.sent("https://api.test/b"))
+    }
+
+    @Test
+    fun `a line break in a header fails rather than adding headers`() = runTest {
+        val reactive = reactive()
+        val out = mutableListOf<Computed>()
+        backgroundScope.launch {
+            reactive.stream(
+                get("https://api.test/h", "request" to mapOf("url" to "https://api.test/h", "headers" to listOf(mapOf("name" to "X-Name", "value" to "{name}"))), default = "refused"),
+                mapOf("name" to "Ada\r\nX-Admin: true"),
+            ).toList(out)
+        }
+        settle()
+        assertEquals(Computed.Value("refused"), out.last())
+        assertEquals(Computed.Value("refused"), collecting(get("https://api.test/h", "request" to mapOf("url" to "https://api.test/h", "headers" to listOf(mapOf("name" to "X-Name\nX-Admin", "value" to "1"))), default = "refused")).last())
+        assertEquals(0, http.sent.size)
+    }
 }
