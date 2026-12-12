@@ -228,6 +228,26 @@ class SocketTest {
     }
 
     @Test
+    fun `not connected closes sockets keeping their value and connected opens them again at once`() = runTest {
+        val reactive = reactive()
+        val out = collecting(socket("wss://live.test/away", "action" to "away"), reactive)
+        then { connection.receive("1") }
+        val first = connection
+        then { reactive.connected = false }
+        assertTrue(first.closed)
+        assertEquals(0, sockets.open.size)
+        assertEquals(Computed.Value(1), out.last(), "the latest value stays while paused")
+        assertTrue("away.socket.paused" in events.map { it.first })
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertEquals(1, sockets.attempts, "nor does it try again while not connected")
+        then { reactive.connected = true }
+        assertEquals(2, sockets.attempts, "it opens again at once, without waiting out a backoff")
+        then { connection.receive("2") }
+        assertEquals(Computed.Value(2), out.last())
+    }
+
+    @Test
     fun `a socket is closed once nothing reads it`() = runTest {
         val job = watching(socket("wss://live.test/bye", "action" to "bye"))
         val opened = connection

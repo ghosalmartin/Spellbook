@@ -850,6 +850,7 @@ Only `url` is required, and every field may be an expression. Placeholders fill 
 - **A socket is a route.** Sockets with the same URL, headers, protocols and `action` are opened once for everything that reads them, while anything does, and closed once nothing does. `accumulate` and `send` don't make another socket.
 - **Remote routes can be live.** A remote route whose `data` is a `socket` serves every message: `["api", "match", "{id}"]` with a socket to `wss://…/match/{id}` keeps `from ["api", "match", "m1", "home"]` up to date.
 - **Actions send with `Reactive.send(url, message)`**, on every socket to that URL that expressions read, text as it is and anything else as JSON. A socket that is reconnecting sends it once open. It returns false if nothing reads a socket to that URL.
+- **`Reactive.connected = false` closes every socket**, as an app going into the background should, keeping each one's latest value and emitting `<action>.socket.paused`; `true` opens them again at once, without waiting out a backoff.
 - **Without `Sockets`**, `socket` fails with `No Sockets was given to Reactive`.
 
 ### Expression events

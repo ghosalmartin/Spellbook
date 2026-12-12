@@ -1,5 +1,6 @@
 package spellbook.reactive
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
@@ -706,6 +707,8 @@ public class Reactive(
                 }
                 var attempt = 0
                 while (true) {
+                    // While the app says not to be connected, such as in the background, wait, keeping the last value.
+                    connectedFlow.first { it }
                     var connection: SocketConnection? = null
                     val ended = try {
                         connection = client.connect(request)
@@ -714,6 +717,7 @@ public class Reactive(
                         event("opened")
                         var count = 0
                         coroutineScope {
+                            val pausing = launch { connectedFlow.first { !it }; throw SocketPaused() }
                             val sending = launch {
                                 launch {
                                     // What readers ask to send, again on every connection, and whenever it changes.
@@ -731,9 +735,13 @@ public class Reactive(
                                 inbox.send(Message.Received(socket, SocketSpec.parsed(text)))
                             }
                             sending.cancel()
+                            pausing.cancel()
                         }
                         event("closed", "count" to count, "duration" to opened.elapsedNow().inWholeMilliseconds)
                         SocketClosed("${connecting.toString().replaceFirstChar { it.uppercase() }} closed")
+                    } catch (e: SocketPaused) {
+                        event("paused")
+                        null
                     } catch (e: CancellationException) {
                         // Nothing reads it any more: closed on purpose.
                         if (!currentCoroutineContext().isActive) {
@@ -748,6 +756,8 @@ public class Reactive(
                     } finally {
                         connection?.close()
                     }
+                    // Paused, it closed on purpose: it opens again, at once, when connecting is allowed again.
+                    if (ended == null) continue
                     inbox.send(Message.Deliver(socket, Delivery.Ended(ended)))
                     val wait = (SOCKET_BACKOFF * (1 shl minOf(attempt, 5))).coerceAtMost(SOCKET_BACKOFF_MAX)
                     attempt++
@@ -812,6 +822,18 @@ public class Reactive(
     }
 
     private class SocketClosed(message: String) : Exception(message)
+
+    private class SocketPaused : Exception("paused")
+
+    private val connectedFlow = MutableStateFlow(true)
+
+    /**
+     * Whether sockets may be open: false closes every socket, keeping its latest value, with a `paused` event for
+     * those with an action, and true opens them again. For an app going into the background and coming back.
+     */
+    public var connected: Boolean
+        get() = connectedFlow.value
+        set(value) { connectedFlow.value = value }
 
     private class HttpTimeoutException(timeout: Duration) : Exception("No response within $timeout")
 
