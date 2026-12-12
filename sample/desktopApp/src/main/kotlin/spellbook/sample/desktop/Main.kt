@@ -1,14 +1,36 @@
 package spellbook.sample.desktop
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import spellbook.compose.Back
 import spellbook.sample.SampleApp
 
-/** The app in a desktop window, laid out as content says desktops are, with the inspector unless run with -Dspellbook.debug=false. */
+/**
+ * The app in a desktop window, laid out as content says desktops are, with the inspector unless run with
+ * -Dspellbook.debug=false. Escape goes back through the screens content has pushed.
+ */
 fun main() = application {
-    Window(onCloseRequest = ::exitApplication, title = "Spellbook TV", state = rememberWindowState(width = 1200.dp, height = 800.dp)) {
-        SampleApp("desktop", debug = System.getProperty("spellbook.debug") != "false")
+    val back = remember { arrayOfNulls<Back>(1) }
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Spellbook TV",
+        state = rememberWindowState(width = 1200.dp, height = 800.dp),
+        onPreviewKeyEvent = { event ->
+            val now = back[0]
+            if (event.key == Key.Escape && event.type == KeyEventType.KeyDown && now != null && now.possible) {
+                now.go()
+                true
+            } else false
+        },
+    ) {
+        SampleApp("desktop", debug = System.getProperty("spellbook.debug") != "false") { now -> SideEffect { back[0] = now } }
     }
 }

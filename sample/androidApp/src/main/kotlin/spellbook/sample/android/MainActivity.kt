@@ -8,6 +8,7 @@ import android.content.pm.ApplicationInfo
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import spellbook.sample.DebugPushes
@@ -17,7 +18,8 @@ import java.io.File
 /**
  * The app for Android, with the inspector in debuggable builds only. Those builds also take content pushes, as a
  * server would send them: a JSON file of routes and values, pushed to the app's files and announced with
- * `adb shell am broadcast -a spellbook.sample.PUSH --es file content.json`.
+ * `adb shell am broadcast -a spellbook.sample.PUSH --es file content.json`. The system back goes back through the
+ * screens content has pushed, and from the first one leaves the app.
  */
 class MainActivity : ComponentActivity() {
     private val receiver = object : BroadcastReceiver() {
@@ -38,7 +40,8 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED) else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(receiver, filter)
             listening = true
         }
-        setContent { SampleApp("android", debug) }
+        // Back goes back through content's screens while there are any, and otherwise leaves the app, as usual.
+        setContent { SampleApp("android", debug) { back -> BackHandler(back.possible, back.go) } }
     }
 
     override fun onDestroy() {

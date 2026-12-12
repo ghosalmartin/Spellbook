@@ -21,11 +21,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
+import spellbook.compose.Back
 import spellbook.compose.PerformanceOverlay
 import spellbook.compose.Render
 import spellbook.compose.Spellbook
 import spellbook.compose.SpellbookProvider
 import spellbook.compose.parseJson
+import spellbook.compose.rememberBack
 import spellbook.compose.route
 import spellbook.sample.server.startFakeServer
 
@@ -40,9 +42,10 @@ object DebugPushes {
 /**
  * The whole app: it connects to the server and draws the component `app`, as content defines it for [platform]. It
  * knows no screen, layout, colour or action. [debug] turns on the inspector, the performance overlay and pushes.
+ * [back] is given the way to go back, for the platform to connect to its own back gesture, button or key.
  */
 @Composable
-fun SampleApp(platform: String, debug: Boolean) {
+fun SampleApp(platform: String, debug: Boolean, back: @Composable (Back) -> Unit = {}) {
     MaterialTheme(colorScheme = darkColorScheme()) {
         // The computing runs off the main thread, for as long as the app is showing.
         val work = remember { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
@@ -57,6 +60,7 @@ fun SampleApp(platform: String, debug: Boolean) {
                     }
                 }
                 SpellbookProvider(ready, platform, debug) {
+                    back(rememberBack())
                     Render(mapOf("type" to "app"))
                     if (debug) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopEnd) { PerformanceOverlay() }
                 }
