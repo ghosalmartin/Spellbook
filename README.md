@@ -277,7 +277,35 @@ Read fields by name, as `string(spec, "name")` does, so that a failure says whic
 
 A keyword whose value hasn't arrived yet, such as data still on its way, calls `loading("what")`. A `default` applies, so content can show a placeholder, but `exists`, `count` and `either` don't decide anything on a value that is loading: they pass it on, and the caller sees `ComputeException.loading`, so it knows to compute again once the value arrives.
 
-Evaluation is synchronous and pure, and a `Compute` can be shared between threads. Keywords that wait on data (`from`, `each`, `http`), need a vocabulary (`language`, `dynamic`) or depend on the platform (`as`, `text`) are not here yet.
+Evaluation is synchronous and pure, and a `Compute` can be shared between threads. Reading a store, with `from`, is in [Reactive](#reactive). Keywords that fetch (`each`, `http`), need a vocabulary (`language`, `dynamic`) or depend on the platform (`as`, `text`) are not here yet.
+
+## Reactive
+
+`spellbook-reactive` adds `from`, which reads a store, and streams what an expression computes to as the store changes:
+
+```kotlin
+implementation("com.github.ghosalmartin.Spellbook:spellbook-reactive:<tag>")
+```
+
+```kotlin
+val reactive = Reactive(Source { route -> flow { emitAll(store.stream(Route(*route.toTypedArray()))) } })
+
+reactive.stream(mapOf("{returns}" to mapOf("yes" to mapOf("if" to listOf(
+    mapOf("{returns}" to mapOf("comparison" to mapOf("equal" to mapOf(
+        "first_operand" to mapOf("{returns}" to mapOf("from" to listOf("user", "tier"))),
+        "second_operand" to "gold",
+    )))),
+))))).collect { computed -> /* Value(true), Value(false), Loading(…) or Failed(…) */ }
+```
+
+A `Source` is anything that streams the value at a route; the line above adapts an AnySubscripts `Store` or `Pond`.
+
+- **Dependencies are found, not declared.** Each evaluation records the routes `from` read, and the stream listens to exactly those. When one changes it computes again; if it then reads different routes, because an `either` took another branch, it stops listening to the ones it left. Conditions that `yes` and `either` never reach aren't read, so aren't listened to.
+- **Loading is not failing.** A route that hasn't had a value yet is loading: a `default` shows meanwhile, `exists`, `count` and `either` wait rather than decide, and with no `default` the stream says `Loading`. A route whose value is null has nothing there, which is a failure, so `exists` is false.
+- **The store can define itself.** A value at a route that is itself an expression is computed where it is read, and what it reads is followed too. A cycle among such values fails with the routes involved: `Cycle: [a] → [b] → [a]`.
+- **Each route counts once.** However often an evaluation reads a route, as `from` inside `array_filter` does, it is listened to once and a stored expression there is computed once. Changes that arrive together are computed together, and a result equal to the last one isn't streamed again.
+
+`Reactive.vocabulary` is the keywords with `from`, for `Schema.json(reactive.vocabulary)` and `Reference.markdown(reactive.vocabulary)`.
 
 ## Performance
 

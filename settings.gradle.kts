@@ -4,3 +4,7 @@ plugins {
 }
 
 rootProject.name = "spellbook"
+
+// The reactive `from` keyword, which streams values from a store, kept apart so that the core depends on nothing.
+include(":reactive")
+project(":reactive").name = "spellbook-reactive"

@@ -172,6 +172,9 @@ public class Context internal constructor(
     /** This context with [element] as the current element. */
     public fun with(element: Any?): Context = Context(engine, element, true, evaluation)
 
+    /** This context with no current element, for a value that shouldn't see the element, such as one stored elsewhere. */
+    public fun withoutElement(): Context = if (hasElement) Context(engine, null, false, evaluation) else this
+
     /** Whether a keyword's spec has the field [name]. */
     public fun Any?.has(name: String): Boolean = (this as? Map<*, *>)?.containsKey(name) == true
 
@@ -183,7 +186,10 @@ public class Context internal constructor(
     /** Fails, so that the expression's `default` applies, or the failure reaches the caller. */
     public fun fail(reason: String): Nothing = throw evaluation.failed(reason, null)
 
-    /** Fails with a reason that is only worked out if it is read, which saves building it when a `default` applies. */
+    /**
+     * Fails with a reason that is only worked out if it is read, which saves building it when a `default` applies.
+     * It may be read after the keyword has returned, so it must not read anything that changes after the failure.
+     */
     public fun fail(reason: () -> String): Nothing = throw evaluation.failed(null, reason)
 
     /**
