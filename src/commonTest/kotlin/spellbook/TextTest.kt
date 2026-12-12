@@ -91,6 +91,16 @@ class TextTest {
     }
 
     @Test
+    fun `date too far from 1970 to write fails on every platform`() {
+        assertEquals("–", compute(returns("text", mapOf("date" to mapOf("date" to 1e18, "time_zone" to "UTC")), default = "–")))
+        assertEquals("–", compute(returns("text", mapOf("date" to mapOf("date" to -1e15, "time_zone" to "UTC", "pattern" to "yyyy")), default = "–")))
+        assertEquals("–", compute(returns("text", mapOf("interval" to mapOf("from" to 0, "to" to 1e18, "time_zone" to "UTC")), default = "–")))
+        // The platforms' calendars disagree on years so far away, and on how to write them, but both write them.
+        assertTrue((text(mapOf("date" to mapOf("date" to MAX_DATE_SECONDS, "time_zone" to "UTC", "pattern" to "yyyy"))) as String).isNotEmpty())
+        assertTrue((text(mapOf("date" to mapOf("date" to -MAX_DATE_SECONDS, "time_zone" to "UTC", "pattern" to "yyyy"))) as String).isNotEmpty())
+    }
+
+    @Test
     fun `interval writes what its dates share once`() {
         assertEquals("12${dash}14 Dec 2026", interval("2026-12-12T10:00:00Z", "2026-12-14T10:00:00Z"))
         assertEquals("Dec 12${dash}14, 2026", interval("2026-12-12T10:00:00Z", "2026-12-14T10:00:00Z", "en-US"))
@@ -131,6 +141,14 @@ class TextTest {
         assertFailsWith<ComputeException> { duration(-1) }
         assertFailsWith<ComputeException> { duration(60, "units" to listOf("fortnights")) }
         assertFailsWith<ComputeException> { duration(60, "units" to emptyList<Any?>()) }
+    }
+
+    @Test
+    fun `duration too long to write fails rather than overflowing`() {
+        // The platforms differ on the hours of so many days, but both write it.
+        assertTrue((duration(MAX_DURATION_SECONDS) as String).startsWith("115"))
+        assertFailsWith<ComputeException> { duration(1e15) }
+        assertFailsWith<ComputeException> { duration(1e300) }
     }
 
     @Test
@@ -180,6 +198,19 @@ class TextTest {
         assertEquals("1.25", number(1.23, "en-GB", "increment" to 0.05, "fraction_digits" to mapOf("minimum" to 2, "maximum" to 2)))
         assertEquals("1.25", number(1.27, "en-GB", "increment" to 0.25, "fraction_digits" to mapOf("minimum" to 2)))
         assertFailsWith<ComputeException> { number(1, "en-GB", "increment" to 0) }
+    }
+
+    @Test
+    fun `increment rounds a percentage as it is shown`() {
+        assertEquals("26%", number(0.256, "en-GB", "style" to "percent", "increment" to 0.05))
+        assertEquals("25.5%", number(0.2567, "en-GB", "style" to "percent", "increment" to 0.5, "fraction_digits" to mapOf("maximum" to 2)))
+        assertEquals("25%", number(0.256, "en-GB", "style" to "percent", "increment" to 5, "fraction_digits" to mapOf("maximum" to 2)))
+    }
+
+    @Test
+    fun `price rounds the decimal written rather than the double's binary value`() {
+        assertEquals("£1.02", price("en-GB", "amount" to 1.015, "currency" to "GBP"))
+        assertEquals("£1.02", price("en-GB", "amount" to 1.025, "currency" to "GBP"))
     }
 
     @Test

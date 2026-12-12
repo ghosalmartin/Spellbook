@@ -550,7 +550,7 @@ One of:
 | Field | Type | Required | Expression | Description |
 |---|---|---|---|---|
 | `duration` | {seconds, style?, units?} | yes | no | A length of time. |
-| `duration.seconds` | number | yes | yes | How long, in seconds; not negative. |
+| `duration.seconds` | number | yes | yes | How long, in seconds; not negative, and no more than 10,000,000,000,000, about 317,000 years. |
 | `duration.style` | `positional` or `abbreviated` or `short` or `full` | no | yes | positional (1:05:00), abbreviated (1h 5m), short (1 hr, 5 min) or full (1 hour, 5 minutes); abbreviated if absent. |
 | `duration.units` | list of `days` or `hours` or `minutes` or `seconds`, at least 1 | no | yes | The units to use; days, hours, minutes and seconds if absent. |
 | `locale` | string | no | yes | A BCP 47 language tag, such as en-GB; the device's locale if absent. |
@@ -635,9 +635,9 @@ Evaluation is synchronous, and a `Compute` can be shared between threads. It is 
 | `{"number": {"number": 23, "style": "ordinal"}}` | 23rd |
 | `{"join": {"array": ["Ada", "Grace", "Hedy"], "last_separator": " and "}}` | Ada, Grace and Hedy |
 
-(The examples are in `en-GB`, in London.) Dates are written in a `time_zone`, an IANA name such as `Europe/London`, or the device's. A date has a `date_style` and a `time_style`, each `none`, `short`, `medium`, `long` or `full`, or a Unicode `pattern` instead. Numbers round `half_even` unless told otherwise, and `increment` rounds to a multiple, such as 0.05. `join` is plain joining, the same in every locale.
+(The examples are in `en-GB`, in London.) Dates are written in a `time_zone`, an IANA name such as `Europe/London`, or the device's. A date has a `date_style` and a `time_style`, each `none`, `short`, `medium`, `long` or `full`, or a Unicode `pattern` instead. Numbers round `half_even` unless told otherwise, and `increment` rounds the number as shown to a multiple, such as 0.05, so a percentage's increment is of the percentage: 0.256 to an increment of 0.5 is 25.5%. A price, like a number, rounds the shortest decimal for its amount, so 1.015 is £1.02 though the double nearest 1.015 is a little less. `join` is plain joining, the same in every locale.
 
-An unknown currency, time zone or style, a malformed locale, a negative duration or an ordinal of a fraction fails, so the `default` applies. Formatters are made once for each set of settings and kept.
+An unknown currency, time zone or style, a malformed locale, a negative duration or one of more than 10,000,000,000,000 seconds (about 317,000 years), a date more than 100,000,000,000,000 seconds (about 3.2 million years) from 1970, or an ordinal of a fraction fails, so the `default` applies. Formatters are made once for each set of settings and kept.
 
 The JVM and Apple's platforms agree on most text, but not all of it, since each writes it as its own platform does:
 

@@ -141,6 +141,7 @@ internal actual object Formatters {
         DateStyle.Full -> NSDateIntervalFormatterFullStyle
     }
 
+    // Foundation writes nothing for a date too far away to write, which fails here as it does on the JVM.
     actual fun date(date: Instant, settings: DateSettings): String {
         val zone = zone(settings.timeZone)
         return locked {
@@ -156,7 +157,7 @@ internal actual object Formatters {
                     }
                 }
             }.stringFromDate(date.toNSDate())
-        }
+        }.ifEmpty { throw IllegalArgumentException("Cannot write $date") }
     }
 
     actual fun interval(from: Instant, to: Instant, settings: DateSettings): String {
@@ -170,7 +171,7 @@ internal actual object Formatters {
                     timeStyle = intervalStyle(settings.timeStyle)
                 }
             }.stringFromDate(from.toNSDate(), toDate = to.toNSDate())
-        }
+        }.ifEmpty { throw IllegalArgumentException("Cannot write $from to $to") }
     }
 
     private fun unitsStyle(style: DurationStyle): NSDateComponentsFormatterUnitsStyle = when (style) {

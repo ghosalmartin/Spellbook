@@ -70,7 +70,7 @@ internal object Text {
                 required(
                     "duration",
                     Shape.Fields(
-                        required("seconds", Shape.Number, "How long, in seconds; not negative."),
+                        required("seconds", Shape.Number, "How long, in seconds; not negative, and no more than 10,000,000,000,000, about 317,000 years."),
                         optional("style", Shape.Choice(DurationStyle.entries.map { it.label }), "positional (1:05:00), abbreviated (1h 5m), short (1 hr, 5 min) or full (1 hour, 5 minutes); abbreviated if absent."),
                         optional("units", Shape.ListOf(Shape.Choice(DurationUnit.entries.map { it.label }), minItems = 1), "The units to use; days, hours, minutes and seconds if absent."),
                     ),
@@ -135,21 +135,23 @@ internal object Text {
             Formatters.price(amount, PriceSettings(locale, currency, format, cents))
         }
         "date" -> {
-            val date = instant(spec, "date")
+            val date = writable(spec, "date")
             val pattern = if (spec.has("pattern")) field(spec, "pattern") { string(it).ifEmpty { fail("Expected a pattern but got an empty string") } } else null
             if (pattern != null && (spec.has("date_style") || spec.has("time_style"))) fail("Expected a pattern or styles, not both")
             val (dateStyle, timeStyle) = if (pattern == null) styles(spec) else DateStyle.None to DateStyle.None
             Formatters.date(date, DateSettings(locale, timeZone(spec), dateStyle, timeStyle, pattern))
         }
         "interval" -> {
-            val from = instant(spec, "from")
-            val to = instant(spec, "to")
+            val from = writable(spec, "from")
+            val to = writable(spec, "to")
             val (dateStyle, timeStyle) = styles(spec)
             Formatters.interval(from, to, DateSettings(locale, timeZone(spec), dateStyle, timeStyle, null))
         }
         "duration" -> {
             val seconds = finite(spec, "seconds").toDouble()
             if (seconds < 0) within("seconds") { fail { "Expected no fewer than 0 seconds but got $seconds" } }
+            // Past this Apple's platforms write a wrong duration, and the JVM's count of seconds would overflow.
+            if (seconds > MAX_DURATION_SECONDS) within("seconds") { fail { "Expected no more than $MAX_DURATION_SECONDS seconds but got $seconds" } }
             val style = choice(spec, "style", DurationStyle.entries, DurationStyle.Abbreviated) { it.label }
             val units = if (spec.has("units")) list(spec, "units") { unit ->
                 string(unit).let { name -> DurationUnit.entries.firstOrNull { it.label == name } ?: fail { "Expected one of ${DurationUnit.entries.joinToString { it.label }} but got ${name.describe()}" } }
@@ -206,6 +208,16 @@ internal object Text {
         return dateStyle to timeStyle
     }
 
+    /**
+     * The date in the field [name], if the platforms can write it: past [MAX_DATE_SECONDS] from 1970 either way, Apple's
+     * platforms write nothing and the JVM's fail, so it fails on both.
+     */
+    private fun Context.writable(spec: Any?, name: String): Instant {
+        val date = instant(spec, name)
+        if (date.epochSeconds !in -MAX_DATE_SECONDS..MAX_DATE_SECONDS) within(name) { fail { "Expected a date within $MAX_DATE_SECONDS seconds of 1970 but got $date" } }
+        return date
+    }
+
     private fun Context.timeZone(spec: Any?): String? =
         if (spec.has("time_zone")) field(spec, "time_zone") { string(it).ifEmpty { fail("Expected a time zone but got an empty string") } } else null
 
@@ -230,6 +242,12 @@ internal object Text {
     private val currencyCode = Regex("[A-Za-z]{3}")
     private val languageTag = Regex("[A-Za-z]{2,8}([-_][A-Za-z0-9]{1,8})*")
 }
+
+/** The longest duration `text` writes, in seconds: about 317,000 years. */
+internal const val MAX_DURATION_SECONDS: Double = 1e13
+
+/** How far from 1970, in seconds either way, a date `text` writes may be: about 3.2 million years. */
+internal const val MAX_DATE_SECONDS: Long = 100_000_000_000_000
 
 /** The most digits `text` shows on either side of the decimal point. */
 internal const val MAX_DIGITS: Int = 20

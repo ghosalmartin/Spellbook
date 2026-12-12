@@ -87,7 +87,9 @@ internal actual object Formatters {
                 }
             }
         }
-        val text = format.format(amount)
+        // The shortest decimal for the double, as `number` and Apple's platforms round it, so that 1.015 is £1.02
+        // rather than the £1.01 its binary value, a little under 1.015, would round to.
+        val text = format.format(BigDecimal(amount.toString()))
         return if (settings.format == PriceFormat.Plural) "$text ${currency.getDisplayName(locale)}" else text
     }
 
@@ -228,8 +230,11 @@ internal actual object Formatters {
         // The shortest decimal for a double, as Apple's platforms round it, rather than its exact binary value.
         var value = if (number.isIntegral()) BigDecimal.valueOf(number.toLong()) else BigDecimal(number.toDouble().toString())
         settings.increment?.let { step ->
+            // The increment is of the number as shown, as on Apple's platforms: a percentage is a hundred times the
+            // number, so 0.256 to an increment of 0.5 is 25.5%.
+            val shift = if (settings.style == NumberStyle.Percent) 2 else 0
             val increment = BigDecimal(step.toString())
-            value = value.divide(increment, MathContext.DECIMAL128).setScale(0, mode).multiply(increment)
+            value = value.movePointRight(shift).divide(increment, MathContext.DECIMAL128).setScale(0, mode).multiply(increment).movePointLeft(shift)
         }
         when (settings.style) {
             NumberStyle.SpellOut -> return English.spelt(value)
