@@ -137,7 +137,7 @@ The lists in `together` interleaved, one element of each per group, up to the sh
 
 ### `comparison`
 
-Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `greater` or `less`.
+Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `containing` (the first contains the second, ignoring case), `greater` or `less`.
 
 One of:
 
@@ -154,6 +154,13 @@ One of:
 | `matching.first_operand` | any | yes | yes | The first operand. |
 | `matching.second_operand` | any | yes | yes | The second operand. |
 | `matching.not` | boolean | no | yes | Negate the answer. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `containing` | {first_operand, second_operand, not?} | yes | no | The operands to compare. |
+| `containing.first_operand` | any | yes | yes | The first operand. |
+| `containing.second_operand` | any | yes | yes | The second operand. |
+| `containing.not` | boolean | no | yes | Negate the answer. |
 
 | Field | Type | Required | Expression | Description |
 |---|---|---|---|---|

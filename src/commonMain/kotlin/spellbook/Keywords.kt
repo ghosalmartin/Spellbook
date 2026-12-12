@@ -248,14 +248,14 @@ public object Keywords {
      */
     public val comparison: Keyword = keyword(
         Signature(
-            "Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `greater` or `less`.",
-            Shape.OneOf(listOf("equal", "matching", "greater", "less").map { op ->
+            "Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `containing` (the first contains the second, ignoring case), `greater` or `less`.",
+            Shape.OneOf(listOf("equal", "matching", "containing", "greater", "less").map { op ->
                 Shape.Fields(required(op, operands, "The operands to compare.", computed = false))
             }),
         ),
     ) { spec ->
         val operation = (spec as? Map<*, *>)?.keys?.singleOrNull() as? String
-            ?: return@keyword failed { "Expected one of equal, matching, greater or less but got ${spec.describe()}" }
+            ?: return@keyword failed { "Expected one of equal, matching, containing, greater or less but got ${spec.describe()}" }
         if (operation !in comparisons) return@keyword failed { "Unknown comparison $operation" }.let { evaluation.within(operation) }
         val operands = spec[operation]
         val left = attempt(operands, "first_operand")
@@ -273,6 +273,9 @@ public object Keywords {
                 if (left !is String || right !is String) failed { "Matching needs two strings but got ${left.describe()} and ${right.describe()}" }
                 // A bad regular expression throws, which is rare enough to leave as a throw.
                 else within(operation) { regex(right).containsMatchIn(left) }
+            "containing" ->
+                if (left !is String || right !is String) failed { "Containing needs two strings but got ${left.describe()} and ${right.describe()}" }
+                else left.contains(right, ignoreCase = true)
             "greater", "less" -> {
                 // A date also compares with a number of seconds since 1970 or an ISO 8601 string. NaN has no order.
                 val order = compareJson(left, right)
@@ -284,7 +287,7 @@ public object Keywords {
         if (answer === Failed) evaluation.within(operation) else answer != not
     }
 
-    private val comparisons = setOf("equal", "matching", "greater", "less")
+    private val comparisons = setOf("equal", "matching", "containing", "greater", "less")
 
     /** `map`: copies values computed from `src` into `dst` (which defaults to `src`) at the given key paths. */
     public val map: Keyword = keyword(

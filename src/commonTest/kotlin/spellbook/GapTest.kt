@@ -79,4 +79,13 @@ class GapTest {
     fun `a sort key that is loading makes the sort loading`() {
         assertTrue(failure(returns("array_sort", mapOf("array" to listOf(1, 2), "predicates" to listOf(mapOf("value" to returns("wait", "k"), "order" to "ascending"))))).loading)
     }
+
+    @Test
+    fun `containing finds text ignoring case`() {
+        fun containing(a: Any?, b: Any?) = run(returns("comparison", mapOf("containing" to mapOf("first_operand" to a, "second_operand" to b))))
+        assertJson(true, containing("Return to Harbour", "harb"))
+        assertJson(true, containing("Return to Harbour", ""))
+        assertJson(false, containing("Return to Harbour", "lighthouse"))
+        failure(returns("comparison", mapOf("containing" to mapOf("first_operand" to 1, "second_operand" to "a"))))
+    }
 }

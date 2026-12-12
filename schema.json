@@ -561,7 +561,7 @@
               "additionalProperties": false
             },
             "comparison": {
-              "description": "Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `greater` or `less`.",
+              "description": "Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `containing` (the first contains the second, ignoring case), `greater` or `less`.",
               "oneOf": [
                 {
                   "type": "object",
@@ -629,6 +629,40 @@
                     }
                   },
                   "required": ["matching"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "containing": {
+                      "description": "The operands to compare.",
+                      "type": "object",
+                      "properties": {
+                        "first_operand": {
+                          "description": "The first operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "second_operand": {
+                          "description": "The second operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "not": {
+                          "description": "Negate the answer.",
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["first_operand", "second_operand"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["containing"],
                   "additionalProperties": false
                 },
                 {
