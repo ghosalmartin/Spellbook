@@ -1,6 +1,6 @@
 package spellbook
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * The standard keywords. Each reads its spec's fields by name through the [Context], so any field may itself be an

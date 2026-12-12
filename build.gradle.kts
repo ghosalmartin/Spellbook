@@ -1,5 +1,5 @@
 plugins {
-    kotlin("multiplatform") version "2.0.20"
+    kotlin("multiplatform") version "2.5.0"
     `maven-publish`
 }
 
@@ -24,14 +24,11 @@ kotlin {
     }
 
     compilerOptions {
-        // ComputeException is an expect class, so that the JVM can skip its stack trace.
+        // StacklessException is an expect class, so that the JVM can skip its stack trace.
         freeCompilerArgs.add("-Xexpect-actual-classes")
     }
 
     sourceSets {
-        commonMain.dependencies {
-            api("org.jetbrains.kotlinx:kotlinx-datetime:0.6.1")
-        }
         commonTest.dependencies {
             implementation(kotlin("test"))
         }

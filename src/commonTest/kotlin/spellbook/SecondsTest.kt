@@ -1,6 +1,6 @@
 package spellbook
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue

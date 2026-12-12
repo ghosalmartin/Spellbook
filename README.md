@@ -2,7 +2,7 @@
 
 Logic carried in data. Spellbook evaluates `{returns}` expressions in untyped trees (maps, lists, strings, numbers, booleans, dates), so a server can ship rules, choices and reshaping without an app release.
 
-It is Kotlin Multiplatform, for JVM, iOS and macOS.
+It is Kotlin Multiplatform, for JVM, iOS and macOS, built with Kotlin 2.5, and depends on nothing but the standard library.
 
 ## Install
 
@@ -34,7 +34,7 @@ compute.compute(mapOf(
 
 Anything that isn't an expression is a literal and comes back as it is, without looking inside: an expression nested in a literal map or list is data, not evaluated. Where a keyword reads a list field (as `yes.if` or `array_filter.array` do), each element of the list may be an expression.
 
-Dates are `kotlinx.datetime.Instant`s. Where a date is expected, an ISO 8601 string or a number of seconds since the Unix epoch (1970-01-01) also works, and dates compare with both.
+Dates are `kotlin.time.Instant`s. Where a date is expected, an ISO 8601 string or a number of seconds since the Unix epoch (1970-01-01) also works, and dates compare with both.
 
 ## Keywords
 

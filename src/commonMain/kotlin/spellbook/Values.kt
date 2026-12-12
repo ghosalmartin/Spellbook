@@ -1,6 +1,6 @@
 package spellbook
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * A date from an [Instant], an ISO 8601 string, or a number of seconds since the Unix epoch (1970-01-01), the same

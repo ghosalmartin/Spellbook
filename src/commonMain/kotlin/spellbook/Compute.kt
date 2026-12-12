@@ -13,7 +13,7 @@ package spellbook
  * [ComputeException] that says where in the expression it happened.
  *
  * Every field of a keyword's spec may itself be an expression, so expressions nest. Values are untyped JSON-like
- * trees: maps with string keys, lists, strings, booleans, numbers, `null`, and [kotlinx.datetime.Instant] for dates.
+ * trees: maps with string keys, lists, strings, booleans, numbers, `null`, and [kotlin.time.Instant] for dates.
  *
  * Evaluation is synchronous and pure. A keyword whose value hasn't arrived yet fails as [Context.loading], so that a
  * layer above can compute again when it has.
@@ -267,7 +267,7 @@ public class Context internal constructor(
 
     public fun string(spec: Any?): String = attempt(spec) { it as? String ?: failed { "Expected a string but got ${it.describe()}" } }.orThrow() as String
 
-    public fun instant(spec: Any?): kotlinx.datetime.Instant = attempt(spec) { it.toInstantOrNull() ?: failed { "Expected a date but got ${it.describe()}" } }.orThrow() as kotlinx.datetime.Instant
+    public fun instant(spec: Any?): kotlin.time.Instant = attempt(spec) { it.toInstantOrNull() ?: failed { "Expected a date but got ${it.describe()}" } }.orThrow() as kotlin.time.Instant
 
     /** Computes a map. Its values are not computed. */
     public fun map(spec: Any?): Map<String, Any?> = attempt(spec) { it.asMap() ?: failed { "Expected a map but got ${it.describe()}" } }.orThrow().asMap()!!
@@ -309,7 +309,7 @@ public class Context internal constructor(
     public fun int(spec: Any?, name: String): Int = field(spec, name) { int(it) }
     public fun double(spec: Any?, name: String): Double = field(spec, name) { double(it) }
     public fun string(spec: Any?, name: String): String = field(spec, name) { string(it) }
-    public fun instant(spec: Any?, name: String): kotlinx.datetime.Instant = field(spec, name) { instant(it) }
+    public fun instant(spec: Any?, name: String): kotlin.time.Instant = field(spec, name) { instant(it) }
     public fun map(spec: Any?, name: String): Map<String, Any?> = field(spec, name) { map(it) }
     public fun elements(spec: Any?, name: String): List<Any?> = field(spec, name) { elements(it) }
     public fun list(spec: Any?, name: String): List<Any?> = field(spec, name) { list(it) }
