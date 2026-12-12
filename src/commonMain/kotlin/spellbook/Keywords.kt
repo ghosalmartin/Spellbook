@@ -240,8 +240,14 @@ public object Keywords {
         var array = list(spec, "over")
         val intoSelf = bool(spec, "into_self", false)
         if (spec.has("copy")) {
+            // What doesn't depend on the element (the list of copies, and key paths written out in full) is read
+            // once, rather than once per element.
+            val plan = plan(spec.field("copy"))
             array = array.mapIndexed { i, element ->
-                within(i) { with(element = element).field(spec, "copy") { copying(it, into = if (intoSelf) element else emptyMap<String, Any?>()) } }
+                val into = if (intoSelf) element else emptyMap<String, Any?>()
+                within(i) {
+                    with(element = element).field(spec, "copy") { if (plan != null) copying(plan, into) else copying(it, into) }
+                }
             }
         }
         if (bool(spec, "flattened", false)) array.flatMap { it as? List<*> ?: listOf(it) } else array
@@ -519,6 +525,37 @@ private fun Context.copying(copies: Any?, into: Any?): Any? {
             val value = value(copy, "value")
             val path = list(copy, "to")
             // An empty path replaces the whole value.
+            dst = if (path.isEmpty()) value else owned.setting(dst, path, 0, value)
+        }
+    }
+    return dst
+}
+
+/** A copy whose key path, when written out in full, is read once for every element; otherwise [path] is null. */
+private class Copy(val spec: Map<String, Any?>, val path: List<Any?>?)
+
+/** The copies of `array_map`, read ahead of the elements, or null when the list itself is an expression. */
+private fun Context.plan(copies: Any?): List<Copy>? {
+    if (copies.isExpression() || copies !is List<*>) return null
+    return copies.map { copy ->
+        val map = copy.asMap()?.takeUnless { copy.isExpression() } ?: return null
+        val to = map["to"]
+        val path = if (to is List<*> && to.none { it.isExpression() }) list(map, "to") else null
+        Copy(map, path)
+    }
+}
+
+private fun Any?.isExpression(): Boolean = this is Map<*, *> && Compute.RETURNS in this
+
+/** [copying] with copies read ahead by [plan]. */
+private fun Context.copying(plan: List<Copy>, into: Any?): Any? {
+    val owned = Owned(this)
+    var dst = into
+    for (i in plan.indices) {
+        val copy = plan[i]
+        within(i) {
+            val value = value(copy.spec, "value")
+            val path = copy.path ?: list(copy.spec, "to")
             dst = if (path.isEmpty()) value else owned.setting(dst, path, 0, value)
         }
     }

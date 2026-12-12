@@ -132,4 +132,33 @@ class EdgeCaseTest {
         val e = assertFailsWith<ComputeException> { compute(value) }
         assertTrue("nest" in e.reason)
     }
+
+    @Test
+    fun `array_map key paths may depend on the element`() {
+        val mapped = compute(returns("array_map", mapOf(
+            "over" to listOf(mapOf("k" to "a", "v" to 1), mapOf("k" to "b", "v" to 2)),
+            "copy" to listOf(mapOf("value" to returns("item", listOf("v")), "to" to listOf(returns("item", listOf("k"))))),
+        )))
+        assertJson(listOf(mapOf("a" to 1), mapOf("b" to 2)), mapped)
+    }
+
+    @Test
+    fun `array_map copies may be an expression`() {
+        val mapped = compute(returns("array_map", mapOf(
+            "over" to listOf(mapOf("v" to 1)),
+            "copy" to returns("this", mapOf("value" to listOf(mapOf("value" to returns("item", listOf("v")), "to" to listOf("x"))))),
+        )))
+        assertJson(listOf(mapOf("x" to 1)), mapped)
+    }
+
+    @Test
+    fun `array_map failures say which element and copy`() {
+        val e = assertFailsWith<ComputeException> {
+            compute(returns("array_map", mapOf(
+                "over" to listOf(mapOf("v" to 1), mapOf("w" to 2)),
+                "copy" to listOf(mapOf("value" to returns("item", listOf("v")), "to" to listOf("x"))),
+            )))
+        }
+        assertEquals(listOf("array_map", 1, "copy", 0, "value", "item"), e.path)
+    }
 }

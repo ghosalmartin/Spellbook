@@ -286,7 +286,8 @@ Evaluation is synchronous and pure, and a `Compute` can be shared between thread
 | A visibility rule (`yes` with comparisons) | 0.17 µs | 1.0 µs |
 | A five-branch `either` | 0.11 µs | 0.5 µs |
 | A failure replaced by its `default` | 0.09 µs | 0.4 µs |
-| Filter, sort, slice and group 1000 items | 0.21 ms | 1.0 ms |
+| Filter, sort, slice and group 1000 items | 0.19 ms | 0.9 ms |
+| Reshape 1000 items with `array_map`, 3 copies each | 0.25 ms | 1.1 ms |
 | `exists` on a missing key, over 1000 items | 0.07 ms | 0.4 ms |
 
 Failing is ordinary control flow (`either` tries branches, `default` replaces failures, `exists` asks whether something fails), so the built-in keywords pass a failure back as a value rather than throwing it: throwing costs microseconds on native targets. A custom keyword's `fail` does throw, but only as far as the keyword's own boundary.
