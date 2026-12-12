@@ -10,6 +10,8 @@ val content = layout.projectDirectory.dir("../content")
 val embedded = layout.buildDirectory.dir("generated/content/kotlin")
 
 val embedContent by tasks.registering {
+    // Content is checked against the lexicon and Spellbook's schema before it is built in.
+    dependsOn(":validator:test")
     inputs.dir(content)
     outputs.dir(embedded)
     doLast {

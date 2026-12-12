@@ -1,0 +1,420 @@
+sample:
+	type:
+		anything:
+		boolean:
+		number:
+		text:
+		colour:
+		action:
+		route:
+		component:
+		components:
+		keyed:
+		list:
+		templates:
+		choice:
+		alignment:
+		+ sample.type.choice
+			top:
+			topStart:
+			topCenter:
+			topEnd:
+			start:
+			centerStart:
+			center:
+			end:
+			centerEnd:
+			bottom:
+			bottomStart:
+			bottomCenter:
+			bottomEnd:
+		arrangement:
+		+ sample.type.choice
+			center:
+			spaceBetween:
+			spaceAround:
+			spaceEvenly:
+		direction:
+		+ sample.type.choice
+			column:
+			row:
+			grid:
+		fill:
+		+ sample.type.choice
+		+ sample.type.boolean
+			width:
+			height:
+		insets:
+		+ sample.type.choice
+		+ sample.type.boolean
+			all:
+			top:
+			bottom:
+			horizontal:
+		font:
+		+ sample.type.choice
+			bold:
+			semibold:
+			medium:
+			light:
+			normal:
+		textAlign:
+		+ sample.type.choice
+			start:
+			center:
+			end:
+		gradientDirection:
+		+ sample.type.choice
+			vertical:
+			horizontal:
+		gradient:
+			colors:
+			+ sample.type.list
+			+ sample.type.colour
+			direction:
+			+ sample.type.gradientDirection
+		border:
+			width:
+			+ sample.type.number
+			color:
+			+ sample.type.colour
+		padding:
+		+ sample.type.number
+			horizontal:
+			+ sample.type.number
+			vertical:
+			+ sample.type.number
+			start:
+			+ sample.type.number
+			top:
+			+ sample.type.number
+			end:
+			+ sample.type.number
+			bottom:
+			+ sample.type.number
+		title:
+			id:
+			+ sample.type.text
+			title:
+			+ sample.type.text
+			genre:
+			+ sample.type.text
+			entitlement:
+			+ sample.type.text
+			region:
+			+ sample.type.text
+			popularity:
+			+ sample.type.number
+			released:
+			+ sample.type.number
+			minutes:
+			+ sample.type.number
+			kids:
+			+ sample.type.boolean
+			progress:
+			+ sample.type.number
+	primitive:
+		common:
+			type:
+			+ sample.type.text
+			width:
+			+ sample.type.number
+			height:
+			+ sample.type.number
+			fill:
+			+ sample.type.fill
+			aspect:
+			+ sample.type.number
+			weight:
+			+ sample.type.number
+			align:
+			+ sample.type.alignment
+			margin:
+			+ sample.type.padding
+			padding:
+			+ sample.type.padding
+			background:
+			+ sample.type.colour
+			gradient:
+			+ sample.type.gradient
+			corners:
+			+ sample.type.number
+			border:
+			+ sample.type.border
+			alpha:
+			+ sample.type.number
+			insets:
+			+ sample.type.insets
+			onTap:
+			+ sample.type.action
+			inspect:
+			+ sample.type.route
+			onAppear:
+			+ sample.type.action
+			appearAfter:
+			+ sample.type.number
+		box:
+		+ sample.primitive.common
+			children:
+			+ sample.type.components
+			contentAlign:
+			+ sample.type.alignment
+		column:
+		+ sample.primitive.common
+			children:
+			+ sample.type.components
+			spacing:
+			+ sample.type.number
+			arrange:
+			+ sample.type.arrangement
+			align:
+			+ sample.type.alignment
+			scroll:
+			+ sample.type.boolean
+		row:
+		+ sample.primitive.common
+			children:
+			+ sample.type.components
+			spacing:
+			+ sample.type.number
+			arrange:
+			+ sample.type.arrangement
+			align:
+			+ sample.type.alignment
+			scroll:
+			+ sample.type.boolean
+		text:
+		+ sample.primitive.common
+			text:
+			+ sample.type.anything
+			size:
+			+ sample.type.number
+			weight:
+			+ sample.type.font
+			color:
+			+ sample.type.colour
+			maxLines:
+			+ sample.type.number
+			uppercase:
+			+ sample.type.boolean
+			spacing:
+			+ sample.type.number
+			textAlign:
+			+ sample.type.textAlign
+		spacer:
+		+ sample.primitive.common
+			size:
+			+ sample.type.number
+		progress:
+		+ sample.primitive.common
+			value:
+			+ sample.type.number
+			color:
+			+ sample.type.colour
+			track:
+			+ sample.type.colour
+		field:
+		+ sample.primitive.common
+			placeholder:
+			+ sample.type.text
+			text:
+			+ sample.type.text
+			onChange:
+			+ sample.type.action
+			color:
+			+ sample.type.colour
+			placeholderColor:
+			+ sample.type.colour
+			size:
+			+ sample.type.number
+		list:
+		+ sample.primitive.common
+			items:
+			+ sample.type.components
+			each:
+			+ sample.type.text
+			direction:
+			+ sample.type.direction
+			columns:
+			+ sample.type.number
+			minWidth:
+			+ sample.type.number
+			itemWidth:
+			+ sample.type.number
+			itemHeight:
+			+ sample.type.number
+			itemAspect:
+			+ sample.type.number
+			spacing:
+			+ sample.type.number
+			contentPadding:
+			+ sample.type.padding
+			onItemTap:
+			+ sample.type.action
+			onItemAppear:
+			+ sample.type.action
+			itemAppearAfter:
+			+ sample.type.number
+			context:
+			+ sample.type.anything
+			align:
+			+ sample.type.alignment
+		crossfade:
+		+ sample.primitive.common
+			key:
+			+ sample.type.anything
+			child:
+			+ sample.type.component
+	store:
+		catalog:
+			items:
+			+ sample.type.list
+			+ sample.type.title
+		user:
+			name:
+			+ sample.type.text
+			tier:
+			+ sample.type.text
+			region:
+			+ sample.type.text
+			entitlements:
+			+ sample.type.keyed
+			+ sample.type.boolean
+			preferences:
+				genres:
+				+ sample.type.keyed
+				+ sample.type.number
+			history:
+			+ sample.type.keyed
+				progress:
+				+ sample.type.number
+				at:
+				+ sample.type.number
+		config:
+			now:
+			+ sample.type.number
+			flags:
+				upsell:
+				+ sample.type.boolean
+				kidsRail:
+				+ sample.type.boolean
+			experiments:
+				railOrder:
+				+ sample.type.text
+			trendingBy:
+			+ sample.type.text
+			regions:
+			+ sample.type.list
+			+ sample.type.text
+			packs:
+			+ sample.type.list
+			+ sample.type.text
+			genres:
+			+ sample.type.list
+			+ sample.type.text
+		session:
+			tab:
+			+ sample.type.text
+			screen:
+			+ sample.type.text
+			stack:
+			+ sample.type.list
+			+ sample.type.text
+			query:
+			+ sample.type.text
+			selected:
+			+ sample.type.text
+		derived:
+			entitled:
+			+ sample.type.list
+			+ sample.type.title
+			unwatched:
+			+ sample.type.list
+			+ sample.type.title
+			continueWatching:
+			+ sample.type.list
+			+ sample.type.title
+			forYou:
+			+ sample.type.list
+			+ sample.type.title
+			trending:
+			+ sample.type.list
+			+ sample.type.title
+			newReleases:
+			+ sample.type.list
+			+ sample.type.title
+			kids:
+			+ sample.type.list
+			+ sample.type.title
+			more:
+			+ sample.type.list
+			+ sample.type.title
+			selected:
+			+ sample.type.title
+			isPremium:
+			+ sample.type.boolean
+			rails:
+			+ sample.type.list
+				id:
+				+ sample.type.text
+				title:
+				+ sample.type.text
+				items:
+				+ sample.type.list
+				+ sample.type.title
+				visible:
+				+ sample.type.boolean
+			tabs:
+			+ sample.type.list
+				id:
+				+ sample.type.text
+				label:
+				+ sample.type.text
+				glyph:
+				+ sample.type.text
+				selected:
+				+ sample.type.boolean
+				onTap:
+				+ sample.type.action
+		theme:
+			ink:
+			+ sample.type.colour
+			panel:
+			+ sample.type.colour
+			line:
+			+ sample.type.colour
+			dim:
+			+ sample.type.colour
+			accent:
+			+ sample.type.colour
+			onAccent:
+			+ sample.type.colour
+			warning:
+			+ sample.type.colour
+			selected:
+			+ sample.type.colour
+			bannerFrom:
+			+ sample.type.colour
+			bannerTo:
+			+ sample.type.colour
+			genres:
+			+ sample.type.keyed
+				top:
+				+ sample.type.colour
+				bottom:
+				+ sample.type.colour
+		ux:
+			common:
+			+ sample.type.templates
+			android:
+			+ sample.type.templates
+			ios:
+			+ sample.type.templates
+			desktop:
+			+ sample.type.templates
+		analytics:
+			events:
+			+ sample.type.list
+			+ sample.type.anything
+			count:
+			+ sample.type.number

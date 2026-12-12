@@ -30,5 +30,7 @@ includeBuild("..")
 include(":hooks")
 // A fake backend standing in for a real server: data, and the content in content/.
 include(":server")
+// Checks content against the lexicon in lexicon/ and Spellbook's schema.
+include(":validator")
 // The app, which only puts the framework together, and its platforms.
 include(":shared", ":desktopApp", ":androidApp")

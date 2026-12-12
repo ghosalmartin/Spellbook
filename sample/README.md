@@ -7,6 +7,8 @@ described the same way. It is a cut-down version of that framework, to try the i
 ```
 content/      the app, as JSON, one file per route: every component, screen, layout, colour, list and action
 pushes/       changes a server could send while the app runs, from a new title to a whole other look
+lexicon/      the vocabulary of content, as a Lexicon in TaskPaper: the store's routes, and each primitive's values
+validator/    checks content and pushes against the lexicon and Spellbook's schema before they are built in
 server/       a fake backend standing in for a real server: it makes up the catalogue and the user and serves content/
 hooks/        the framework, cut down: Spellbook's client, a handful of primitives, and components drawn from templates
 shared/       draws the component `app`; that's all
@@ -70,6 +72,23 @@ All of them take `width`, `height`, `fill`, `aspect`, `weight`, `align`, `margin
   tile taps, Play, Unlock and the banner. The hooks hand the events to the app's `Analytics`; the sample's prints
   them and keeps the latest at `analytics.events`, which debug builds show under the performance overlay.
 - **The theme is data.** `theme` holds the colours, a pair for each genre among them.
+
+## Checking content
+
+[`lexicon/sample.taskpaper`](lexicon/sample.taskpaper) is the vocabulary content is written in, as a
+[Lexicon](https://github.com/thousandyears/Lexicon): one lemma per line, nested by tabs, `+` for what a lemma is a
+kind of. Under `sample`:
+
+- `type` holds the kinds of value: `number`, `colour`, `action`, `component`, choices such as `alignment`, and shapes such as `padding` and `title`;
+- `primitive` holds each primitive and the values it takes, every one a kind of `primitive.common` for the values all take;
+- `store` holds the routes: `catalog`, `user`, `config`, `session`, `derived`, `theme`, `analytics`, and `ux.<platform>`
+  for templates. A `list` takes indices and a `keyed` lemma any key, with the lemma's children below either.
+
+`./gradlew :validator:test` checks every file in `content/` and every push against it, and every expression against
+Spellbook's schema, `from` included: each file's route is in the store; each route read with `from` or written with
+`set` is, as far as its keys are written out; each component's type is a primitive or has a template; a primitive
+has only the values its lemma lists, each of the right kind. Problems say the file and the JSON path. The server
+runs it before building content in, so content that fails stops the build.
 
 ## Performance
 
