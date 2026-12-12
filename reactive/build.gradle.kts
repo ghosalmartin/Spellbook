@@ -35,7 +35,7 @@ publishing {
     publications.withType<MavenPublication> {
         pom {
             name.set("Spellbook Reactive")
-            description.set("The from and http keywords: Spellbook expressions that read a store and the network, and recompute when what they read changes.")
+            description.set("The from, http and socket keywords: Spellbook expressions that read a store and the network, and recompute when what they read changes.")
             url.set("https://github.com/ghosalmartin/Spellbook")
         }
     }

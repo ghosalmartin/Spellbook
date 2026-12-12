@@ -1,6 +1,9 @@
 package spellbook.reactive
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,6 +27,7 @@ import spellbook.jsonHash
 import spellbook.keyword
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /** A route into a store: string keys into maps and integer indices into lists. */
@@ -90,6 +94,10 @@ public sealed interface Computed {
  * when what an expression asks for changes, the new request is sent and the old one dropped. Without [http], `http`
  * fails. A request with an `action` tells [events] when it starts and how it ends.
  *
+ * `socket` listens on a WebSocket through [sockets], and is the latest message, computing again with each one. A socket
+ * is opened once for everything that reads it, sends what its readers ask it to send, opens again after a while when
+ * it closes or fails, and is closed when nothing reads it. [send] sends on it from outside, as for an action.
+ *
  * [remotes] is the route in the store of remote routes: `[{"route": ["api", "programme", "{id}"], "data": …}]`. A route
  * at or beneath one that matches a pattern is served by its `data`, an expression computed with what the pattern
  * captured as `item` (`{"id": "abc"}` for `["api", "programme", "abc"]`), once for everything that reads it while
@@ -107,6 +115,7 @@ public class Reactive(
     private val settle: Duration = 100.milliseconds,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val http: Http? = null,
+    private val sockets: Sockets? = null,
     private val remotes: Route? = null,
     private val events: (name: String, context: Map<String, Any?>) -> Unit = { _, _ -> },
 ) {
@@ -114,10 +123,11 @@ public class Reactive(
     init {
         require(FROM !in keywords) { "The keywords already have a `$FROM`, which this would replace" }
         require(HTTP !in keywords) { "The keywords already have an `$HTTP`, which this would replace" }
+        require(SOCKET !in keywords) { "The keywords already have a `$SOCKET`, which this would replace" }
     }
 
-    /** The keywords expressions may use here, `from` and `http` included, as for [spellbook.Schema.of]. */
-    public val vocabulary: Map<String, Keyword> get() = keywords + (FROM to graph.from) + (HTTP to graph.httpKeyword)
+    /** The keywords expressions may use here, `from`, `http` and `socket` included, as for [spellbook.Schema.of]. */
+    public val vocabulary: Map<String, Keyword> get() = keywords + (FROM to graph.from) + (HTTP to graph.httpKeyword) + (SOCKET to graph.socketKeyword)
 
     private val inbox = Channel<Message>(Channel.UNLIMITED)
     private val graph = Graph()
@@ -135,6 +145,19 @@ public class Reactive(
      */
     public fun stream(expression: Any?, element: Any?): Flow<Computed> = streaming(Root(expression, element))
 
+    /**
+     * Sends [message] on every socket to [url] that expressions read, such as for an action that content runs: text as
+     * it is, or any other value as JSON. A socket that is reconnecting sends it once it is open again. False if no
+     * expression reads a socket to [url].
+     */
+    public suspend fun send(url: String, message: Any?): Boolean {
+        val text = message as? String ?: Json.write(message)
+        started.start()
+        val sent = CompletableDeferred<Boolean>()
+        inbox.send(Message.Send(url, text, sent))
+        return sent.await()
+    }
+
     private fun streaming(root: Root): Flow<Computed> = flow {
         started.start()
         inbox.send(Message.Watch(root))
@@ -150,6 +173,8 @@ public class Reactive(
         class Unwatch(val root: Root) : Message
         class Deliver(val feed: Feed, val delivery: Delivery) : Message
         class Expired(val window: Int) : Message
+        class Received(val socket: Socket, val message: Any?) : Message
+        class Send(val url: String, val text: String, val sent: CompletableDeferred<Boolean>) : Message
     }
 
     /**
@@ -179,6 +204,23 @@ public class Reactive(
 
     /** A request `http` makes, made once for everything that reads it. */
     private class Fetch(val fetching: Fetching) : Feed()
+
+    /**
+     * A socket `socket` opens, once for everything that reads it. [sends] is what each reader asks it to send, and
+     * [wanted] all of that, for the connection to send what is new; [outbox] is what [send] sends. [history] holds the
+     * latest [keep] messages.
+     */
+    private class Socket(val connecting: Connecting) : Feed() {
+        val sends = HashMap<Node, LinkedHashSet<String>>()
+        val wanted = MutableStateFlow<List<String>>(emptyList())
+        val outbox = Channel<String>(Channel.UNLIMITED)
+        val history = ArrayDeque<Any?>()
+        var keep = 1
+
+        fun publish() {
+            wanted.value = sends.values.flatten().distinct()
+        }
+    }
 
     /** Which remote route serves a route, if any: decided by the definitions, so it changes when they do. */
     private class Match(val route: Route) : Node() {
@@ -229,6 +271,7 @@ public class Reactive(
         private val stored = HashMap<Route, Stored>()
         private val probes = HashMap<Route, Probe>()
         private val fetches = HashMap<Fetching, Fetch>()
+        private val sockets = HashMap<Connecting, Socket>()
         private val matches = HashMap<Route, Match>()
         private val remoteValues = HashMap<Route, Remote>()
         private val roots = LinkedHashSet<Root>()
@@ -249,7 +292,9 @@ public class Reactive(
 
         val httpKeyword: Keyword = keyword(HttpSpec.signature) { spec -> fetch(spec) }
 
-        private val engine = Compute(keywords + (FROM to from) + (HTTP to httpKeyword))
+        val socketKeyword: Keyword = keyword(SocketSpec.signature) { spec -> listen(spec) }
+
+        private val engine = Compute(keywords + (FROM to from) + (HTTP to httpKeyword) + (SOCKET to socketKeyword))
 
         suspend fun run() {
             try {
@@ -278,6 +323,9 @@ public class Reactive(
                 for (root in roots) root.out.close()
                 for (subscription in subscriptions.values) subscription.job?.cancel()
                 for (fetch in fetches.values) fetch.job?.cancel()
+                for (socket in sockets.values) socket.job?.cancel()
+                // Nothing will send what is still waiting.
+                while (true) (inbox.tryReceive().getOrNull() ?: break).let { if (it is Message.Send) it.sent.complete(false) }
             }
         }
 
@@ -299,9 +347,24 @@ public class Reactive(
                         stale(feed)
                     }
                 }
+                is Message.Received -> {
+                    val socket = message.socket
+                    if (!live(socket)) return
+                    if (socket.pending) pending--
+                    socket.history.addLast(message.message)
+                    while (socket.history.size > socket.keep) socket.history.removeFirst()
+                    socket.delivery = Delivery.Raw(null)
+                    socket.changedAt = batch
+                    stale(socket)
+                }
+                is Message.Send -> {
+                    val open = sockets.values.filter { it.connecting.request.url == message.url }
+                    for (socket in open) socket.outbox.trySend(message.text)
+                    message.sent.complete(open.isNotEmpty())
+                }
                 is Message.Expired -> if (open && message.window == window) {
                     // Whatever hasn't come by now is loading.
-                    for (feed in subscriptions.values + fetches.values) if (feed.pending) {
+                    for (feed in subscriptions.values + fetches.values + sockets.values) if (feed.pending) {
                         feed.givenUp = true
                         pending--
                         // Which remote routes there are is decided now: none, until some arrive.
@@ -319,6 +382,7 @@ public class Reactive(
         private fun live(feed: Feed): Boolean = when (feed) {
             is Subscription -> subscriptions[feed.route] === feed
             is Fetch -> fetches[feed.fetching] === feed
+            is Socket -> sockets[feed.connecting] === feed
             else -> false
         }
 
@@ -366,6 +430,8 @@ public class Reactive(
         private fun compute(node: Node) {
             val before = node.reads.toList()
             node.reads.clear()
+            // What it asks sockets to send is found again as it computes.
+            for (read in before) if (read is Socket) read.sends.remove(node)
             computing += node
             val changed = try {
                 when (node) {
@@ -391,6 +457,8 @@ public class Reactive(
                 unread += read
             }
             for (read in node.reads) read.readers += node
+            for (read in before) if (read is Socket) read.publish()
+            for (read in node.reads) if (read is Socket && read !in before) read.publish()
             if (changed || node.computedAt == 0L) node.changedAt = batch
             node.computedAt = batch
         }
@@ -491,6 +559,7 @@ public class Reactive(
             for (read in node.reads) {
                 read.readers -= node
                 unread += read
+                if (read is Socket && read.sends.remove(node) != null) read.publish()
             }
             node.reads.clear()
         }
@@ -511,6 +580,12 @@ public class Reactive(
                     is Fetch -> if (fetches[node.fetching] === node) {
                         fetches.remove(node.fetching)
                         node.job?.cancel()
+                        if (node.pending) pending--
+                    }
+                    is Socket -> if (sockets[node.connecting] === node) {
+                        sockets.remove(node.connecting)
+                        node.job?.cancel()
+                        node.outbox.close()
                         if (node.pending) pending--
                     }
                     is Match -> if (matches[node.route] === node) matches.remove(node.route)
@@ -603,6 +678,85 @@ public class Reactive(
             }
         }
 
+        /** The latest message from the socket [spec] describes, opened once for everything that reads it. */
+        private fun Context.listen(spec: Any?): Any? {
+            val client = this@Reactive.sockets ?: fail("No Sockets was given to Reactive, so `$SOCKET` can't connect")
+            val listening = with(SocketSpec) { listening(spec) }
+            val socket = depend(sockets[listening.connecting] ?: open(listening.connecting, client))
+            computing.lastOrNull()?.let { reader -> socket.sends.getOrPut(reader) { LinkedHashSet() } += listening.sends }
+            // Published as it is asked for, so that what it sends on opening is already there.
+            socket.publish()
+            val accumulate = listening.accumulate
+            if (accumulate != null && accumulate > socket.keep) socket.keep = accumulate
+            return when (val delivery = socket.delivery) {
+                null -> loading("Waiting for a message from ${listening.connecting}")
+                is Delivery.Ended -> fail(delivery.error?.message ?: "${listening.connecting} closed")
+                is Delivery.Raw -> if (accumulate == null) socket.history.last() else socket.history.toList().takeLast(accumulate)
+            }
+        }
+
+        private fun open(connecting: Connecting, client: Sockets): Socket = Socket(connecting).also { socket ->
+            sockets[connecting] = socket
+            pending++
+            socket.job = scope.launch {
+                val request = connecting.request
+                fun event(phase: String, vararg context: Pair<String, Any?>) {
+                    val action = connecting.action ?: return
+                    emit("$action.socket.$phase", mapOf("url" to request.url) + context)
+                }
+                var attempt = 0
+                while (true) {
+                    var connection: SocketConnection? = null
+                    val ended = try {
+                        connection = client.connect(request)
+                        val opened = TimeSource.Monotonic.markNow()
+                        attempt = 0
+                        event("opened")
+                        var count = 0
+                        coroutineScope {
+                            val sending = launch {
+                                launch {
+                                    // What readers ask to send, again on every connection, and whenever it changes.
+                                    var previous = emptyList<String>()
+                                    socket.wanted.collect { wanted ->
+                                        for (text in wanted) if (text !in previous) connection.send(text)
+                                        previous = wanted
+                                    }
+                                }
+                                for (text in socket.outbox) connection.send(text)
+                            }
+                            connection.incoming.collect { text ->
+                                count++
+                                event("message", "count" to count)
+                                inbox.send(Message.Received(socket, SocketSpec.parsed(text)))
+                            }
+                            sending.cancel()
+                        }
+                        event("closed", "count" to count, "duration" to opened.elapsedNow().inWholeMilliseconds)
+                        SocketClosed("${connecting.toString().replaceFirstChar { it.uppercase() }} closed")
+                    } catch (e: CancellationException) {
+                        // Nothing reads it any more: closed on purpose.
+                        if (!currentCoroutineContext().isActive) {
+                            if (connection != null) event("closed")
+                            throw e
+                        }
+                        event("failed", "error" to (e.message ?: e::class.simpleName))
+                        e
+                    } catch (e: Exception) {
+                        event("failed", "error" to (e.message ?: e::class.simpleName))
+                        e
+                    } finally {
+                        connection?.close()
+                    }
+                    inbox.send(Message.Deliver(socket, Delivery.Ended(ended)))
+                    val wait = (SOCKET_BACKOFF * (1 shl minOf(attempt, 5))).coerceAtMost(SOCKET_BACKOFF_MAX)
+                    attempt++
+                    event("reconnecting", "attempt" to attempt, "delay" to wait.inWholeMilliseconds)
+                    delay(wait)
+                }
+            }
+        }
+
         private fun fetch(fetching: Fetching, client: Http): Fetch = Fetch(fetching).also { fetch ->
             fetches[fetching] = fetch
             pending++
@@ -657,6 +811,8 @@ public class Reactive(
         }
     }
 
+    private class SocketClosed(message: String) : Exception(message)
+
     private class HttpTimeoutException(timeout: Duration) : Exception("No response within $timeout")
 
     private object NoElement
@@ -664,6 +820,9 @@ public class Reactive(
     private companion object {
         const val FROM = "from"
         const val HTTP = "http"
+        const val SOCKET = "socket"
+        val SOCKET_BACKOFF = 1.seconds
+        val SOCKET_BACKOFF_MAX = 30.seconds
         const val MAX_SETTLE_WINDOWS = 20
     }
 }

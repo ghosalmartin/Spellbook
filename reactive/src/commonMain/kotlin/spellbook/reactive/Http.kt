@@ -142,11 +142,11 @@ internal object HttpSpec {
         val request = field(spec, "request") { value ->
             val request = map(value)
             val method = if (request.has("method")) string(request, "method").uppercase() else "GET"
-            val url = field(request, "url") { fill(string(it), "url", encode = true) }
+            val url = field(request, "url") { with(Placeholders) { fill(string(it), "url", encode = true) } }
             val headers = if (request.has("headers")) {
                 list(request, "headers") { header ->
                     val fields = map(header)
-                    HttpHeader(string(fields, "name"), field(fields, "value") { fill(string(it), "value", encode = false) })
+                    HttpHeader(string(fields, "name"), field(fields, "value") { with(Placeholders) { fill(string(it), "value", encode = false) } })
                 }
             } else emptyList()
             var body: String? = null
@@ -154,7 +154,7 @@ internal object HttpSpec {
             if (request.has("body")) {
                 field(request, "body") {
                     when (val content = value(it)) {
-                        is String -> body = fill(content, "body", encode = false)
+                        is String -> body = with(Placeholders) { fill(content, "body", encode = false) }
                         else -> {
                             body = try { Json.write(content) } catch (e: IllegalArgumentException) { fail("Can't send ${e.message}") }
                             json = true
@@ -178,11 +178,40 @@ internal object HttpSpec {
         return Fetching(request, action, refresh)
     }
 
+    const val CONTENT_TYPE = "Content-Type"
+
+    /** What `http` computes to for [response]: `error` is there only when something is wrong. */
+    fun value(request: HttpRequest, response: HttpResponse): Map<String, Any?> {
+        var error: String? = if (response.status in 200..299) null else "HTTP ${response.status}"
+        val type = response.headers.firstOrNull { it.name.equals(CONTENT_TYPE, ignoreCase = true) }?.value
+        val body: Any? = if (type != null && "json" in type.lowercase()) {
+            if (response.body.isBlank()) null
+            else try {
+                Json.read(response.body)
+            } catch (e: IllegalArgumentException) {
+                if (error == null) error = "Bad JSON: ${e.message}"
+                response.body
+            }
+        } else response.body
+        return buildMap {
+            put("status", response.status)
+            put("url", response.url ?: request.url)
+            put("headers", response.headers.map { mapOf("name" to it.name, "value" to it.value) })
+            put("body", body)
+            put("time", response.time)
+            if (error != null) put("error", error)
+        }
+    }
+}
+
+/** `{name}` in text that `http` and `socket` send, filled from the current element: Spellbook has no concatenation. */
+internal object Placeholders {
+
     /**
      * [text] with each `{name}` filled from the current element, when it is a map; percent-encoded if [encode]. A
      * name the element doesn't have fails, rather than send a request nobody meant.
      */
-    private fun Context.fill(text: String, field: String, encode: Boolean): String {
+    fun Context.fill(text: String, field: String, encode: Boolean): String {
         if (!hasElement || '{' !in text) return text
         val element = element as? Map<*, *> ?: return text
         return placeholder.replace(text) { match ->
@@ -210,28 +239,4 @@ internal object HttpSpec {
     }
 
     private const val HEX = "0123456789ABCDEF"
-    const val CONTENT_TYPE = "Content-Type"
-
-    /** What `http` computes to for [response]: `error` is there only when something is wrong. */
-    fun value(request: HttpRequest, response: HttpResponse): Map<String, Any?> {
-        var error: String? = if (response.status in 200..299) null else "HTTP ${response.status}"
-        val type = response.headers.firstOrNull { it.name.equals(CONTENT_TYPE, ignoreCase = true) }?.value
-        val body: Any? = if (type != null && "json" in type.lowercase()) {
-            if (response.body.isBlank()) null
-            else try {
-                Json.read(response.body)
-            } catch (e: IllegalArgumentException) {
-                if (error == null) error = "Bad JSON: ${e.message}"
-                response.body
-            }
-        } else response.body
-        return buildMap {
-            put("status", response.status)
-            put("url", response.url ?: request.url)
-            put("headers", response.headers.map { mapOf("name" to it.name, "value" to it.value) })
-            put("body", body)
-            put("time", response.time)
-            if (error != null) put("error", error)
-        }
-    }
 }

@@ -407,7 +407,7 @@ The JVM and Apple's platforms agree on most text, but not all of it, since each 
 
 ## Reactive
 
-`spellbook-reactive` adds `from`, which reads a store, and [`http`](#http), which fetches, and streams what an expression computes to as the store changes:
+`spellbook-reactive` adds `from`, which reads a store, [`http`](#http), which fetches, and [`socket`](#socket), which listens, and streams what an expression computes to as the store changes:
 
 ```kotlin
 implementation("com.github.ghosalmartin.Spellbook:spellbook-reactive:<tag>")
@@ -438,7 +438,7 @@ A `Source` is anything that streams the value at a route; the line above adapts 
 - **A source that fails fails its route.** If a route's stream throws or ends, `from` fails there, so a `default` or `either` takes over; the route isn't subscribed again while anything keeps reading it.
 - **Each route counts once.** However often a route is read, as `from` inside `array_filter` does, it is listened to once and a stored expression there is computed once. Changes that arrive together are computed together, a result equal to the last one isn't streamed again, and a collector that falls behind gets the latest.
 
-`Reactive.vocabulary` is the keywords with `from` and `http`, for `Schema.json(reactive.vocabulary)` and `Reference.markdown(reactive.vocabulary)`.
+`Reactive.vocabulary` is the keywords with `from`, `http` and `socket`, for `Schema.json(reactive.vocabulary)` and `Reference.markdown(reactive.vocabulary)`.
 
 ### `http`
 
@@ -487,6 +487,49 @@ The value is the response:
 - **Placeholders fill in the current element.** `{name}` in the `url`, a header's value or a text `body` is filled from the current element, when it is a map: what `item` reads, in `array_map` or a remote route. In the URL it is percent-encoded. A name the element doesn't have fails rather than send a request nobody meant. Spellbook has no string concatenation, and a URL is where one is needed most; a JSON body can be built with `object` and `item` instead.
 - **Without an `Http`**, `http` fails with `No Http was given to Reactive`, so a `default` applies.
 
+### `socket`
+
+`socket` is the latest message from a WebSocket, kept up to date, through the app's own client:
+
+```kotlin
+val sockets = Sockets { request ->
+    val session = client.webSocketSession(request.url) { request.headers.forEach { header(it.name, it.value) } }
+    object : SocketConnection {
+        override val incoming = session.incoming.receiveAsFlow().filterIsInstance<Frame.Text>().map { it.readText() }
+        override suspend fun send(text: String) = session.send(text)
+        override fun close() { session.cancel() }
+    }
+}
+Reactive(source, sockets = sockets, scope = viewModelScope)
+```
+
+```json
+{
+  "{returns}": {
+    "socket": {
+      "url": "wss://live.example.com/match/{id}",
+      "headers": [{ "name": "Authorization", "value": { "{returns}": { "from": ["user", "token"] } } }],
+      "protocols": ["v1"],
+      "send": { "{returns}": { "object": { "subscribe": { "{returns}": { "item": ["id"] } } } } },
+      "accumulate": 20,
+      "action": "score"
+    }
+  },
+  "default": "Connecting…"
+}
+```
+
+Only `url` is required, and every field may be an expression. Placeholders fill in the URL and headers as they do for `http`.
+
+- **The value is the latest message**, parsed if it is JSON, else the text, and every message computes again what reads it. With `accumulate`, it is the latest that many messages, oldest first, as a list.
+- **Loading until the first message.** A `default` shows meanwhile.
+- **`send` is sent on opening**, and again whenever it changes, and again on every reconnection: a subscription, say. Text is sent as it is, a list as one message for each element, and any other value as JSON. When several expressions read the same socket, what each asks to send is sent.
+- **A socket that closes or fails fails what reads it**, so a `default` applies, and opens again after one second, then two, four and so on up to thirty, for as long as anything reads it. The value comes back with the next message.
+- **A socket is a route.** Sockets with the same URL, headers, protocols and `action` are opened once for everything that reads them, while anything does, and closed once nothing does. `accumulate` and `send` don't make another socket.
+- **Remote routes can be live.** A remote route whose `data` is a `socket` serves every message: `["api", "match", "{id}"]` with a socket to `wss://…/match/{id}` keeps `from ["api", "match", "m1", "home"]` up to date.
+- **Actions send with `Reactive.send(url, message)`**, on every socket to that URL that expressions read, text as it is and anything else as JSON. A socket that is reconnecting sends it once open. It returns false if nothing reads a socket to that URL.
+- **Without `Sockets`**, `socket` fails with `No Sockets was given to Reactive`.
+
 ### Expression events
 
 `events` hears what expressions do beyond computing a value:
@@ -497,7 +540,9 @@ Reactive(source, http = http, events = { name, context -> analytics.track(name, 
 
 A request with an `action` emits `<action>.request.started` when it is sent, then `<action>.request.succeeded` for a 2xx response, `<action>.request.failed` for any other response or none, or `<action>.request.cancelled` if nothing reads it any more before it ends. The context has `url` and `method`, then `status` and `error` where there are any, and `duration` in milliseconds. A request without an `action` emits nothing, and a request that many expressions read emits once, as it is sent once.
 
-Events are fire and forget: they never change what is computed, and an exception from `events` is ignored. It is called from Reactive's scope, so hand the event off rather than work on it there. Other asynchronous keywords will emit through the same callback, as `<action>.<what>.<phase>`.
+A socket with an `action` emits `<action>.socket.opened` when it opens; `<action>.socket.message` for every message, with `count`, the messages so far on this connection, but not the message itself; `<action>.socket.closed` when the server closes it, with `count` and `duration`, or when nothing reads it any more; `<action>.socket.failed` with `error` when it can't open or fails; and `<action>.socket.reconnecting` with `attempt` and `delay` in milliseconds before it tries again. Every context has `url`. A busy socket emits a message event for each message: filter them in `events` if they are too many to forward.
+
+Events are fire and forget: they never change what is computed, and an exception from `events` is ignored. It is called from Reactive's scope, so hand the event off rather than work on it there. Other asynchronous keywords will emit through the same callback too, as `<action>.<what>.<phase>`.
 
 ### Remote routes
 
