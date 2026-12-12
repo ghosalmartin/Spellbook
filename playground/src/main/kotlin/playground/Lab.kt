@@ -54,11 +54,14 @@ class Lab(
     }
 
     // Only the content's routes may hold expressions; data from users and backends is only ever data.
-    val reactive = Reactive(source, expressionsAt = { it.firstOrNull() in setOf("derived", "screens", "analytics") })
+    val reactive = Reactive(source, expressionsAt = { it.firstOrNull() in setOf("derived", "screens", "analytics") }, scope = scope)
 
     /** The latest of each watched route, and when it arrived (nanoTime) and how many have. */
     val latest = watched.associateWith { MutableStateFlow<Pair<Computed?, Long>>(null to 0L) }
     val emissions = watched.associateWith { AtomicInteger() }
+
+    /** Everything each watched route has emitted, in order. */
+    val emitted = watched.associateWith { java.util.concurrent.CopyOnWriteArrayList<Computed>() }
     private val jobs = mutableListOf<Job>()
 
     suspend fun load() {
@@ -70,6 +73,8 @@ class Lab(
         for (path in watched) jobs += scope.launch {
             reactive.stream(from(path)).collect {
                 emissions.getValue(path).incrementAndGet()
+                emitted.getValue(path) += it
+                if (System.getenv("TRACE") == "true") println("  $path → ${it::class.simpleName}" + if (it is Computed.Value) " " + (it.value.toString().take(60)) else (it as? Computed.Loading)?.exception?.message ?: (it as? Computed.Failed)?.exception?.message ?: "")
                 latest.getValue(path).value = it to System.nanoTime()
             }
         }

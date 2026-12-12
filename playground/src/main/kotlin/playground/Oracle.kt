@@ -23,11 +23,11 @@ object Oracle {
         val unwatched = entitled.filter { history[it["id"]] == null }
         val continueWatching = entitled
             .filter { (history[it["id"]].map()["progress"] as? Number)?.toDouble()?.let { p -> p < 0.95 } == true }
-            .map { it + ("watchedAt" to history[it["id"]].map()["at"]) }
-            .sortedByDescending { (it["watchedAt"] as Number).toLong() }
+            .sortedByDescending { (history[it["id"]].map()["at"] as Number).toLong() }
             .take(10)
         val forYou = unwatched.filter { genres[it["genre"]] != null }.sortedByDescending { (it["popularity"] as Number).toLong() }.take(20)
-        val trending = entitled.sortedByDescending { (it["popularity"] as Number).toLong() }.take(20)
+        val trendingBy = config["trendingBy"] as String
+        val trending = entitled.sortedByDescending { (it[trendingBy] as Number).toLong() }.take(20)
         val newReleases = entitled.filter { now - (it["released"] as Number).toLong() < 30 * App.DAY }
             .sortedByDescending { (it["released"] as Number).toLong() }.take(20)
         val kids = entitled.filter { it["kids"] == true }.take(20)

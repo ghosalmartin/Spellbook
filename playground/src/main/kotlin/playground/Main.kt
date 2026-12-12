@@ -109,7 +109,7 @@ private suspend fun storm(lab: Lab, name: String, changes: Int, change: suspend 
 
 /** One random change of any kind, as a user, a backend and an operator would make. */
 suspend fun mutate(lab: Lab, random: Random, items: Int) {
-    when (random.nextInt(10)) {
+    when (random.nextInt(11)) {
         0 -> lab.set("user.tier", if (random.nextBoolean()) "premium" else "basic")
         1 -> lab.set("user.entitlements.${App.entitlements.random(random)}", if (random.nextBoolean()) true else null)
         2 -> lab.set("user.region", App.regions.random(random))
@@ -119,6 +119,7 @@ suspend fun mutate(lab: Lab, random: Random, items: Int) {
         6 -> lab.set("user.preferences.genres.${App.genres.random(random)}", if (random.nextBoolean()) random.nextInt(1, 5) else null)
         7 -> lab.set("config.flags.${listOf("upsell", "kidsRail").random(random)}", random.nextBoolean())
         8 -> lab.set("config.experiments.railOrder", if (random.nextBoolean()) "A" else "B")
+        9 -> lab.set("config.trendingBy", if (random.nextBoolean()) "popularity" else "released")
         else -> lab.set("catalog.items.${random.nextInt(items)}.released", App.NOW - random.nextLong(400) * App.DAY)
     }
 }

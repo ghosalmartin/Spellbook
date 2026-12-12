@@ -48,6 +48,7 @@ object App {
                 "now" to NOW,
                 "flags" to mapOf("upsell" to true, "kidsRail" to true),
                 "experiments" to mapOf("railOrder" to "A"),
+                "trendingBy" to "popularity",
             ),
         )
     }
@@ -64,17 +65,15 @@ object App {
         // Reading history by each item's id means a route per item: as many subscriptions as there are items.
         val unwatched = filter(from("derived.entitled"), none(exists(fromParts("user", "history", item("id")))))
 
-        // A sort key has to be in the element, so the time watched is copied in first.
-        val continueWatching = first(10, sortBy(
-            annotate(
-                filter(from("derived.entitled"), lt(fromParts("user", "history", item("id"), "progress"), 0.95, default = false)),
-                "watchedAt" to fromParts("user", "history", item("id"), "at"),
-            ),
-            "watchedAt",
+        // Sorted by when each was watched, which is in the history, not the item.
+        val continueWatching = first(10, sortByValue(
+            filter(from("derived.entitled"), lt(fromParts("user", "history", item("id"), "progress"), 0.95, default = false)),
+            fromParts("user", "history", item("id"), "at"),
         ))
 
         val forYou = first(20, sortBy(filter(from("derived.unwatched"), exists(fromParts("user", "preferences", "genres", item("genre")))), "popularity"))
-        val trending = first(20, sortBy(from("derived.entitled"), "popularity"))
+        // Config chooses what trending means: the field to sort by is a key read from the store.
+        val trending = first(20, sortByValue(from("derived.entitled"), itemParts(from("config.trendingBy"))))
         val newReleases = first(20, sortBy(
             filter(from("derived.entitled"), lt(r("seconds", mapOf("from" to item("released"), "to" to from("config.now"))), 30 * DAY)),
             "released",
@@ -107,10 +106,11 @@ object App {
         val analytics = obj(
             "tier" to from("user.tier"),
             "rails" to count(from("screens.home.rails")),
-            "firstRail" to pluck(at(0, from("screens.home.rails")), "id", default = "none"),
+            // Inside other stored expressions' values.
+            "firstRail" to from("screens.home.rails.0.id", default = "none"),
             "forYou" to count(from("derived.forYou")),
             "continueWatching" to count(from("derived.continueWatching")),
-            "banner" to exists(pluck(from("screens.home.banner"), "title")),
+            "banner" to exists(from("screens.home.banner.title")),
         )
 
         mapOf(
