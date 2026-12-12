@@ -46,10 +46,12 @@ class SocketTest {
         private val messages = Channel<String>(Channel.UNLIMITED)
         val sent = ArrayList<String>()
         var closed = false
+        var failing: String? = null
 
         override val incoming: Flow<String> = messages.receiveAsFlow()
 
         override suspend fun send(text: String) {
+            if (text == failing) throw IllegalStateException("Can't send $text")
             sent += text
         }
 
@@ -197,7 +199,8 @@ class SocketTest {
             events.map { it.first },
         )
         assertEquals("reset", events[2].second["error"])
-        assertEquals(1000L, events[3].second["delay"])
+        // A second, less up to half of it at random, so that clients dropped together don't all come back together.
+        assertTrue(events[3].second["delay"] as Long in 500L..1000L, "${events[3].second["delay"]}")
     }
 
     @Test
@@ -319,5 +322,98 @@ class SocketTest {
     fun `the vocabulary's schema includes socket`() {
         val schema = Schema.of(Reactive(store).vocabulary).toString()
         assertTrue("socket" in schema && "accumulate" in schema)
+    }
+
+    @Test
+    fun `connected opens a socket at once even while it waits out a backoff`() = runTest {
+        sockets.refusing = "refused"
+        val reactive = reactive()
+        watching(socket("wss://live.test/later", default = "offline"), reactive)
+        // Refused again and again, until it waits several seconds between tries.
+        advanceTimeBy(1_000 + 2_000 + 4_000)
+        runCurrent()
+        val attempts = sockets.attempts
+        sockets.refusing = null
+        then { reactive.connected = false }
+        then { reactive.connected = true }
+        assertEquals(attempts + 1, sockets.attempts, "it opens at once, without waiting out the backoff")
+        assertEquals(1, sockets.open.size)
+    }
+
+    @Test
+    fun `a socket the server closes at once without a message backs off rather than reopening every second`() = runTest {
+        val out = collecting(socket("wss://live.test/flaky", "action" to "flaky", default = "offline"))
+        repeat(4) {
+            connection.end()
+            // Long enough for any backoff up to eight seconds.
+            advanceTimeBy(8_000)
+            runCurrent()
+        }
+        assertEquals(Computed.Value("offline"), out.last())
+        val attempts = events.filter { it.first == "flaky.socket.reconnecting" }.map { it.second["attempt"] }
+        assertEquals(listOf(1, 2, 3, 4), attempts)
+        // Closed a fifth time, the next try is at least eight seconds off, half of sixteen.
+        then { connection.end() }
+        val tries = sockets.attempts
+        advanceTimeBy(7_000)
+        runCurrent()
+        assertEquals(tries, sockets.attempts)
+    }
+
+    @Test
+    fun `backoff starts again once a connection delivers a message`() = runTest {
+        watching(socket("wss://live.test/b", "action" to "b", default = "offline"))
+        repeat(3) {
+            connection.end()
+            advanceTimeBy(8_000)
+            runCurrent()
+        }
+        then { connection.receive("hello") }
+        then { connection.end() }
+        val last = events.last { it.first == "b.socket.reconnecting" }.second
+        assertEquals(1, last["attempt"])
+        assertTrue(last["delay"] as Long <= 1000L)
+    }
+
+    @Test
+    fun `on opening again what readers send goes before what was sent from outside`() = runTest {
+        val reactive = reactive()
+        watching(socket("wss://live.test/order", "send" to "subscribe", default = "offline"), reactive)
+        then { connection.end() }
+        // Sent while it waits to open again.
+        val sent = backgroundScope.async { reactive.send("wss://live.test/order", "hello") }
+        runCurrent()
+        assertTrue(sent.await())
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(listOf("subscribe", "hello"), connection.sent)
+    }
+
+    @Test
+    fun `a message whose sending fails is sent on the next connection`() = runTest {
+        val reactive = reactive()
+        watching(socket("wss://live.test/retry", default = "offline"), reactive)
+        connection.failing = "hello"
+        backgroundScope.launch { reactive.send("wss://live.test/retry", "hello") }
+        settle()
+        assertTrue(sockets.open.isEmpty(), "a failed send fails the connection")
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(listOf("hello"), connection.sent)
+    }
+
+    @Test
+    fun `a socket that floods keeps only the latest messages it can need`() = runTest {
+        val out = collecting(socket("wss://live.test/flood", "accumulate" to 3))
+        then { repeat(10_000) { connection.receive("$it") } }
+        assertEquals(Computed.Value(listOf(9_997, 9_998, 9_999)), out.last())
+    }
+
+    @Test
+    fun `a message longer than the most fails the connection`() = runTest {
+        val out = collecting(socket("wss://live.test/huge", "action" to "huge", default = "offline"))
+        then { connection.receive("x".repeat(1024 * 1024 + 1)) }
+        assertEquals(Computed.Value("offline"), out.last())
+        assertTrue("longer than the most" in events.first { it.first == "huge.socket.failed" }.second["error"] as String)
     }
 }

@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.currentCoroutineContext
@@ -30,6 +31,8 @@ import spellbook.keyword
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.random.Random
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /** A route into a store: string keys into maps and integer indices into lists. */
@@ -200,7 +203,8 @@ public class Reactive(
         class Unwatch(val root: Root) : Message
         class Deliver(val feed: Feed, val delivery: Delivery) : Message
         class Expired(val window: Int) : Message
-        class Received(val socket: Socket, val message: Any?) : Message
+        /** A socket has messages in [Socket.received]. */
+        class Received(val socket: Socket) : Message
         class Send(val url: String, val text: String, val sent: CompletableDeferred<Boolean>) : Message
     }
 
@@ -234,13 +238,22 @@ public class Reactive(
 
     /**
      * A socket `socket` opens, once for everything that reads it. [sends] is what each reader asks it to send, and
-     * [wanted] all of that, for the connection to send what is new; [outbox] is what [send] sends. [history] holds the
-     * latest [keep] messages.
+     * [wanted] all of that, for the connection to send what is new; [outbox] is what [send] sends, and [unsent] a
+     * message from it whose sending failed, to send first on the next connection. [history] holds the latest [keep]
+     * messages.
+     *
+     * Messages wait in [received] until the graph takes them, and only the latest [SocketSpec.MAX_ACCUMULATE] are
+     * kept, which is all that `accumulate` can ask for, so that a socket that floods faster than expressions compute
+     * can't fill memory. [signalled] is whether the graph has been told there are some, so that it is told once
+     * however many arrive.
      */
     private class Socket(val connecting: Connecting) : Feed() {
         val sends = HashMap<Node, LinkedHashSet<String>>()
         val wanted = MutableStateFlow<List<String>>(emptyList())
         val outbox = Channel<String>(Channel.UNLIMITED)
+        var unsent: String? = null
+        val received = Channel<Any?>(SocketSpec.MAX_ACCUMULATE, BufferOverflow.DROP_OLDEST)
+        val signalled = MutableStateFlow(false)
         val history = ArrayDeque<Any?>()
         var keep = 1
 
@@ -376,8 +389,17 @@ public class Reactive(
                 is Message.Received -> {
                     val socket = message.socket
                     if (!live(socket)) return
+                    // Cleared before taking what has arrived, so that a message arriving meanwhile signals again.
+                    socket.signalled.value = false
+                    var any = false
+                    while (true) {
+                        val received = socket.received.tryReceive()
+                        if (!received.isSuccess) break
+                        socket.history.addLast(received.getOrNull())
+                        any = true
+                    }
+                    if (!any) return
                     if (socket.pending) pending--
-                    socket.history.addLast(message.message)
                     while (socket.history.size > socket.keep) socket.history.removeFirst()
                     socket.delivery = Delivery.Raw(null)
                     socket.changedAt = batch
@@ -733,31 +755,50 @@ public class Reactive(
                 var attempt = 0
                 while (true) {
                     // While the app says not to be connected, such as in the background, wait, keeping the last value.
-                    connectedFlow.first { it }
-                    var connection: SocketConnection? = null
-                    val ended = try {
-                        connection = client.connect(request)
-                        val opened = TimeSource.Monotonic.markNow()
+                    // Coming back is a fresh start, so the backoff starts again too.
+                    if (!connectedFlow.value) {
+                        connectedFlow.first { it }
                         attempt = 0
+                    }
+                    var connection: SocketConnection? = null
+                    var opened: TimeMark? = null
+                    var count = 0
+                    val ended = try {
+                        val open = client.connect(request)
+                        connection = open
+                        opened = TimeSource.Monotonic.markNow()
                         event("opened")
-                        var count = 0
                         coroutineScope {
                             val pausing = launch { connectedFlow.first { !it }; throw SocketPaused() }
                             val sending = launch {
+                                // What readers ask to send goes first, on every connection, so that a subscription is
+                                // in place before anything sent from outside; then again whenever it changes.
+                                var previous = socket.wanted.value
+                                for (text in previous) open.send(text)
                                 launch {
-                                    // What readers ask to send, again on every connection, and whenever it changes.
-                                    var previous = emptyList<String>()
                                     socket.wanted.collect { wanted ->
-                                        for (text in wanted) if (text !in previous) connection.send(text)
+                                        for (text in wanted) if (text !in previous) open.send(text)
                                         previous = wanted
                                     }
                                 }
-                                for (text in socket.outbox) connection.send(text)
+                                // A message is kept until it is sent, so that one whose sending fails is sent on the
+                                // next connection rather than lost.
+                                socket.unsent?.let { text ->
+                                    open.send(text)
+                                    socket.unsent = null
+                                }
+                                for (text in socket.outbox) {
+                                    socket.unsent = text
+                                    open.send(text)
+                                    socket.unsent = null
+                                }
                             }
-                            connection.incoming.collect { text ->
+                            open.incoming.collect { text ->
+                                if (text.length > MAX_SOCKET_MESSAGE) throw SocketMessageTooLong(text.length)
                                 count++
                                 event("message", "count" to count)
-                                inbox.send(Message.Received(socket, SocketSpec.parsed(text)))
+                                socket.received.trySend(SocketSpec.parsed(text))
+                                if (socket.signalled.compareAndSet(expect = false, update = true)) inbox.send(Message.Received(socket))
                             }
                             sending.cancel()
                             pausing.cancel()
@@ -781,13 +822,25 @@ public class Reactive(
                     } finally {
                         connection?.close()
                     }
+                    // A connection that delivered a message, or stayed open a while, worked, so the backoff starts
+                    // again. One that the server accepts and closes at once doesn't, or it would be opened every
+                    // second for ever.
+                    if (count > 0 || (opened != null && opened.elapsedNow() >= SOCKET_STABLE)) attempt = 0
                     // Paused, it closed on purpose: it opens again, at once, when connecting is allowed again.
                     if (ended == null) continue
                     inbox.send(Message.Deliver(socket, Delivery.Ended(ended)))
-                    val wait = (SOCKET_BACKOFF * (1 shl minOf(attempt, 5))).coerceAtMost(SOCKET_BACKOFF_MAX)
+                    // From half the backoff to all of it, so that clients dropped together don't all come back together.
+                    val backoff = (SOCKET_BACKOFF * (1 shl minOf(attempt, 5))).coerceAtMost(SOCKET_BACKOFF_MAX)
+                    val wait = backoff * Random.nextDouble(0.5, 1.0)
                     attempt++
                     event("reconnecting", "attempt" to attempt, "delay" to wait.inWholeMilliseconds)
-                    delay(wait)
+                    // The backoff is waited out, unless the app pauses and comes back meanwhile, which opens it again
+                    // at once, as a fresh start.
+                    val resumed = withTimeoutOrNull(wait) {
+                        connectedFlow.first { !it }
+                        connectedFlow.first { it }
+                    }
+                    if (resumed != null) attempt = 0
                 }
             }
         }
@@ -850,6 +903,8 @@ public class Reactive(
 
     private class SocketPaused : Exception("paused")
 
+    private class SocketMessageTooLong(length: Int) : Exception("A message of $length characters is longer than the most, $MAX_SOCKET_MESSAGE")
+
     private val connectedFlow = MutableStateFlow(true)
 
     /**
@@ -870,6 +925,12 @@ public class Reactive(
         const val SOCKET = "socket"
         val SOCKET_BACKOFF = 1.seconds
         val SOCKET_BACKOFF_MAX = 30.seconds
+
+        /** How long a connection must stay open, without a message, for the backoff to start again. */
+        val SOCKET_STABLE = 10.seconds
+
+        /** The longest message a socket takes; a longer one fails the connection, which opens again after a while. */
+        const val MAX_SOCKET_MESSAGE = 1024 * 1024
         const val MAX_SETTLE_WINDOWS = 20
     }
 }
