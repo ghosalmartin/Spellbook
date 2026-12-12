@@ -370,7 +370,7 @@ Read fields by name, as `string(spec, "name")` does, so that a failure says whic
 
 A keyword whose value hasn't arrived yet, such as data still on its way, calls `loading("what")`. A `default` applies, so content can show a placeholder, but `exists`, `count` and `either` don't decide anything on a value that is loading: they pass it on, and the caller sees `ComputeException.loading`, so it knows to compute again once the value arrives.
 
-Evaluation is synchronous and pure, and a `Compute` can be shared between threads. Reading a store, with `from`, is in [Reactive](#reactive). Keywords that fetch (`each`, `http`), need a vocabulary (`language`, `dynamic`) or depend on the platform (`as`) are not here yet.
+Evaluation is synchronous and pure, and a `Compute` can be shared between threads. Reading a store, with `from`, and fetching, with `http`, are in [Reactive](#reactive). Keywords that fetch for each element (`each`), need a vocabulary (`language`, `dynamic`) or depend on the platform (`as`, `text`) are not here yet.
 
 ## Text
 
@@ -407,7 +407,7 @@ The JVM and Apple's platforms agree on most text, but not all of it, since each 
 
 ## Reactive
 
-`spellbook-reactive` adds `from`, which reads a store, and streams what an expression computes to as the store changes:
+`spellbook-reactive` adds `from`, which reads a store, and [`http`](#http), which fetches, and streams what an expression computes to as the store changes:
 
 ```kotlin
 implementation("com.github.ghosalmartin.Spellbook:spellbook-reactive:<tag>")
@@ -438,7 +438,91 @@ A `Source` is anything that streams the value at a route; the line above adapts 
 - **A source that fails fails its route.** If a route's stream throws or ends, `from` fails there, so a `default` or `either` takes over; the route isn't subscribed again while anything keeps reading it.
 - **Each route counts once.** However often a route is read, as `from` inside `array_filter` does, it is listened to once and a stored expression there is computed once. Changes that arrive together are computed together, a result equal to the last one isn't streamed again, and a collector that falls behind gets the latest.
 
-`Reactive.vocabulary` is the keywords with `from`, for `Schema.json(reactive.vocabulary)` and `Reference.markdown(reactive.vocabulary)`.
+`Reactive.vocabulary` is the keywords with `from` and `http`, for `Schema.json(reactive.vocabulary)` and `Reference.markdown(reactive.vocabulary)`.
+
+### `http`
+
+`http` is the response to a request, fetched through the app's own client, so that Spellbook depends on none:
+
+```kotlin
+val reactive = Reactive(
+    source,
+    http = Http { request -> /* send with any client */ HttpResponse(status, bodyText, headers) },
+    scope = viewModelScope,
+)
+```
+
+```json
+{
+  "{returns}": {
+    "http": {
+      "request": {
+        "method": "POST",
+        "url": "https://api.example.com/search/{query}",
+        "headers": [{ "name": "Authorization", "value": { "{returns}": { "from": ["user", "token"] } } }],
+        "body": { "{returns}": { "object": { "page": 1 } } },
+        "timeout": 10,
+        "cache": { "policy": "no_cache" }
+      },
+      "action": "search",
+      "refresh": { "{returns}": { "from": ["search", "pulled"] } }
+    }
+  },
+  "default": { "status": 0, "body": [] }
+}
+```
+
+Only `request.url` is required, and every field may be an expression. The method is `GET` unless given. A `body` that is text is sent as it is; any other value is sent as JSON, with `Content-Type: application/json` unless a header says otherwise. `timeout` is in seconds. `cache.policy` is one of the Fetch standard's: `default`, `no_store`, `reload`, `no_cache`, `force_cache` or `only_if_cached`, for the client to map onto its own cache.
+
+The value is the response:
+
+```json
+{ "status": 200, "url": "https://…", "headers": [{ "name": "Content-Type", "value": "application/json" }], "body": { … }, "time": "<Instant>" }
+```
+
+- **The body is parsed when it is JSON.** A content type that mentions `json` is parsed into maps and lists; anything else stays text. `time` is when it was fetched, a `kotlin.time.Instant`.
+- **A bad status is still a response.** A status outside 2xx, or JSON that doesn't parse, adds an `error`, such as `"HTTP 404"`, so `exists` can test for it. Only no response at all, a lost connection or the `timeout` passing, fails, so a `default` applies.
+- **Loading while in flight.** A `default` shows meanwhile, as it does for a route that hasn't arrived. Responses that come within `settle` arrive without a moment of loading first.
+- **A request is a route.** Requests that are equal, with the same `action` and `refresh`, are sent once for everything that reads them, while anything does. When what an expression asks for changes, the new request is sent, and the old one is cancelled if nothing else reads it. Once nothing reads a request it is forgotten, so reading it again fetches it again. A response, or a failure, stays while anything reads it: change `refresh`, to any new value, to fetch again.
+- **Placeholders fill in the current element.** `{name}` in the `url`, a header's value or a text `body` is filled from the current element, when it is a map: what `item` reads, in `array_map` or a remote route. In the URL it is percent-encoded. A name the element doesn't have fails rather than send a request nobody meant. Spellbook has no string concatenation, and a URL is where one is needed most; a JSON body can be built with `object` and `item` instead.
+- **Without an `Http`**, `http` fails with `No Http was given to Reactive`, so a `default` applies.
+
+### Expression events
+
+`events` hears what expressions do beyond computing a value:
+
+```kotlin
+Reactive(source, http = http, events = { name, context -> analytics.track(name, context) })
+```
+
+A request with an `action` emits `<action>.request.started` when it is sent, then `<action>.request.succeeded` for a 2xx response, `<action>.request.failed` for any other response or none, or `<action>.request.cancelled` if nothing reads it any more before it ends. The context has `url` and `method`, then `status` and `error` where there are any, and `duration` in milliseconds. A request without an `action` emits nothing, and a request that many expressions read emits once, as it is sent once.
+
+Events are fire and forget: they never change what is computed, and an exception from `events` is ignored. It is called from Reactive's scope, so hand the event off rather than work on it there. Other asynchronous keywords will emit through the same callback, as `<action>.<what>.<phase>`.
+
+### Remote routes
+
+A network API can be part of the store. `remotes` names a route of the store that holds definitions, so content delivers them like anything else:
+
+```kotlin
+Reactive(source, http = http, remotes = listOf("remotes"))
+```
+
+```json
+[
+  {
+    "route": ["api", "programme", "{id}"],
+    "data": { "{returns}": { "http": { "request": { "url": "https://api.example.com/programmes/{id}" } } } }
+  }
+]
+```
+
+Then `{"from": ["api", "programme", "abc", "body", "title"]}` fetches `https://api.example.com/programmes/abc` and reads into the response.
+
+- **A pattern captures keys as `item`.** A key `{name}` in `route` matches any key and captures it, and other keys match only themselves. A route that matches is served by its `data`, an expression computed with what the pattern captured as the current element: `{"id": "abc"}`, which `item` and `http`'s placeholders read. A route beneath it reads into its value, and `Nothing at` a route its value doesn't have.
+- **`data` can reshape.** It is any expression: `object` to build a value from `item` and the response, or `map` with `src` set to the `http` and a copy of `["body"]` to `[]` to serve just the body.
+- **Remote routes come first.** A route that matches is the remote route's, whatever the store holds there; a route that no pattern matches is the store's, as are the definitions themselves. The shortest route that matches decides, as the outermost stored expression does, and among patterns of that length the first in the list. A store whose absent routes never deliver would make "use the store unless it has nothing" wait out the settle window on every read, and decide by timing; precedence decides by content.
+- **Each matched route is computed once.** `["api", "programme", "abc"]` is computed once for everything that reads it or beneath it, while anything does, so its request is sent once; `["api", "programme", "xyz"]` is another. Once nothing reads it, it is forgotten.
+- **Definitions are live.** When they change, routes whose definition changed compute again, and routes that no longer match are the store's again. Reads wait for the definitions to arrive, up to the settle window; a store that never delivers them has none. Entries that aren't `{"route": [keys…], "data": …}` are ignored. Definitions are read as data, never run themselves, and `data` may read other routes, remote or not; a cycle among them fails, as among stored expressions.
 
 ## Playground
 

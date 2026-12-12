@@ -24,6 +24,7 @@ import spellbook.jsonHash
 import spellbook.keyword
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /** A route into a store: string keys into maps and integer indices into lists. */
 public typealias Route = List<Any>
@@ -84,6 +85,19 @@ public sealed interface Computed {
  * what the store already holds before a stream says it is loading, so that an expression whose values are there
  * doesn't stream a moment of loading first, nor a `default` meant for while it loads.
  *
+ * `http` fetches through [http], the app's own client, and is the response once it comes: loading meanwhile, failing
+ * if none comes. A request is sent once for everything that reads it, while anything does, like a route of the store:
+ * when what an expression asks for changes, the new request is sent and the old one dropped. Without [http], `http`
+ * fails. A request with an `action` tells [events] when it starts and how it ends.
+ *
+ * [remotes] is the route in the store of remote routes: `[{"route": ["api", "programme", "{id}"], "data": …}]`. A route
+ * at or beneath one that matches a pattern is served by its `data`, an expression computed with what the pattern
+ * captured as `item` (`{"id": "abc"}` for `["api", "programme", "abc"]`), once for everything that reads it while
+ * anything does. A remote route takes precedence over the store; the definitions themselves are only read, never run.
+ *
+ * [events] hears what expressions do beyond computing a value, such as `<action>.request.started`. It is called from
+ * [scope], and what it does never changes what is computed: hand the event off rather than work on it there.
+ *
  * The work runs in one coroutine in [scope], started by the first stream; cancel the scope to stop it.
  */
 public class Reactive(
@@ -92,16 +106,20 @@ public class Reactive(
     private val expressionsAt: (Route) -> Boolean = { false },
     private val settle: Duration = 100.milliseconds,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val http: Http? = null,
+    private val remotes: Route? = null,
+    private val events: (name: String, context: Map<String, Any?>) -> Unit = { _, _ -> },
 ) {
 
     init {
         require(FROM !in keywords) { "The keywords already have a `$FROM`, which this would replace" }
+        require(HTTP !in keywords) { "The keywords already have an `$HTTP`, which this would replace" }
     }
 
-    /** The keywords expressions may use here, `from` included, as for [spellbook.Schema.of]. */
-    public val vocabulary: Map<String, Keyword> get() = keywords + (FROM to graph.from)
+    /** The keywords expressions may use here, `from` and `http` included, as for [spellbook.Schema.of]. */
+    public val vocabulary: Map<String, Keyword> get() = keywords + (FROM to graph.from) + (HTTP to graph.httpKeyword)
 
-    private val events = Channel<Event>(Channel.UNLIMITED)
+    private val inbox = Channel<Message>(Channel.UNLIMITED)
     private val graph = Graph()
     private val started by lazy { scope.launch { graph.run() } }
 
@@ -119,19 +137,19 @@ public class Reactive(
 
     private fun streaming(root: Root): Flow<Computed> = flow {
         started.start()
-        events.send(Event.Watch(root))
+        inbox.send(Message.Watch(root))
         try {
             for (computed in root.out) emit(computed)
         } finally {
-            events.trySend(Event.Unwatch(root))
+            inbox.trySend(Message.Unwatch(root))
         }
     }
 
-    private sealed interface Event {
-        class Watch(val root: Root) : Event
-        class Unwatch(val root: Root) : Event
-        class Deliver(val subscription: Subscription, val delivery: Delivery) : Event
-        class Expired(val window: Int) : Event
+    private sealed interface Message {
+        class Watch(val root: Root) : Message
+        class Unwatch(val root: Root) : Message
+        class Deliver(val feed: Feed, val delivery: Delivery) : Message
+        class Expired(val window: Int) : Message
     }
 
     /**
@@ -148,12 +166,34 @@ public class Reactive(
         var stale = false
     }
 
-    /** A route's subscription to the store. */
-    private class Subscription(val route: Route) : Node() {
+    /** Something delivered from outside, by a coroutine of its own: a store route, or a response. */
+    private abstract class Feed : Node() {
         var job: Job? = null
         var delivery: Delivery? = null
         var givenUp = false
         val pending get() = delivery == null && !givenUp
+    }
+
+    /** A route's subscription to the store. */
+    private class Subscription(val route: Route) : Feed()
+
+    /** A request `http` makes, made once for everything that reads it. */
+    private class Fetch(val fetching: Fetching) : Feed()
+
+    /** Which remote route serves a route, if any: decided by the definitions, so it changes when they do. */
+    private class Match(val route: Route) : Node() {
+        var result: Result = Result.Waiting("Waiting for $route")
+    }
+
+    /** A remote route's value: its definition's `data` computed with what its pattern captured as `item`. */
+    private class Remote(val route: Route) : Node() {
+        var result: Result = Result.Waiting("Waiting for $route")
+    }
+
+    /** A remote route that serves a route: the route that matched its pattern, and what the pattern captured. */
+    private class Matched(val route: Route, val item: Map<String, Any?>, val data: Any?) {
+        override fun equals(other: Any?): Boolean = other is Matched && route == other.route && jsonEquals(item, other.item) && jsonEquals(data, other.data)
+        override fun hashCode(): Int = route.hashCode() * 31 + jsonHash(item)
     }
 
     /** The value at a route where expressions are allowed: what its expression computes to, or what it holds. */
@@ -188,6 +228,9 @@ public class Reactive(
         private val subscriptions = HashMap<Route, Subscription>()
         private val stored = HashMap<Route, Stored>()
         private val probes = HashMap<Route, Probe>()
+        private val fetches = HashMap<Fetching, Fetch>()
+        private val matches = HashMap<Route, Match>()
+        private val remoteValues = HashMap<Route, Remote>()
         private val roots = LinkedHashSet<Root>()
         private val computing = ArrayList<Node>()
         private val unread = LinkedHashSet<Node>()
@@ -204,20 +247,22 @@ public class Reactive(
             ),
         ) { spec -> read(spec) }
 
-        private val engine = Compute(keywords + (FROM to from))
+        val httpKeyword: Keyword = keyword(HttpSpec.signature) { spec -> fetch(spec) }
+
+        private val engine = Compute(keywords + (FROM to from) + (HTTP to httpKeyword))
 
         suspend fun run() {
             try {
                 while (true) {
-                    val first = if (open) withTimeoutOrNull(settle) { events.receive() } ?: Event.Expired(window) else events.receive()
+                    val first = if (open) withTimeoutOrNull(settle) { inbox.receive() } ?: Message.Expired(window) else inbox.receive()
                     batch++
                     handle(first)
-                    while (true) handle(events.tryReceive().getOrNull() ?: break)
+                    while (true) handle(inbox.tryReceive().getOrNull() ?: break)
                     for (root in roots) pull(root)
                     if (!open && pending > 0) {
                         open = true
                         val opened = ++window
-                        expiry = scope.launch { delay(settle * MAX_SETTLE_WINDOWS); events.send(Event.Expired(opened)) }
+                        expiry = scope.launch { delay(settle * MAX_SETTLE_WINDOWS); inbox.send(Message.Expired(opened)) }
                     }
                     if (open && pending == 0) close()
                     for (root in roots) {
@@ -232,36 +277,49 @@ public class Reactive(
             } finally {
                 for (root in roots) root.out.close()
                 for (subscription in subscriptions.values) subscription.job?.cancel()
+                for (fetch in fetches.values) fetch.job?.cancel()
             }
         }
 
-        private fun handle(event: Event) {
-            when (event) {
-                is Event.Watch -> {
-                    roots += event.root
-                    event.root.stale = true
+        private fun handle(message: Message) {
+            when (message) {
+                is Message.Watch -> {
+                    roots += message.root
+                    message.root.stale = true
                 }
-                is Event.Unwatch -> if (roots.remove(event.root)) forget(event.root)
-                is Event.Deliver -> {
-                    val subscription = event.subscription
-                    if (subscriptions[subscription.route] !== subscription) return
-                    if (subscription.pending) pending--
-                    val before = subscription.delivery
-                    subscription.delivery = event.delivery
-                    if (before == null || !before.same(event.delivery)) {
-                        subscription.changedAt = batch
-                        stale(subscription)
+                is Message.Unwatch -> if (roots.remove(message.root)) forget(message.root)
+                is Message.Deliver -> {
+                    val feed = message.feed
+                    if (!live(feed)) return
+                    if (feed.pending) pending--
+                    val before = feed.delivery
+                    feed.delivery = message.delivery
+                    if (before == null || !before.same(message.delivery)) {
+                        feed.changedAt = batch
+                        stale(feed)
                     }
                 }
-                is Event.Expired -> if (open && event.window == window) {
+                is Message.Expired -> if (open && message.window == window) {
                     // Whatever hasn't come by now is loading.
-                    for (subscription in subscriptions.values) if (subscription.pending) {
-                        subscription.givenUp = true
+                    for (feed in subscriptions.values + fetches.values) if (feed.pending) {
+                        feed.givenUp = true
                         pending--
+                        // Which remote routes there are is decided now: none, until some arrive.
+                        if (feed is Subscription && feed.route == remotes) {
+                            feed.changedAt = batch
+                            stale(feed)
+                        }
                     }
                     close()
                 }
             }
+        }
+
+        /** Whether [feed] is still the one for its route or request, rather than one since dropped. */
+        private fun live(feed: Feed): Boolean = when (feed) {
+            is Subscription -> subscriptions[feed.route] === feed
+            is Fetch -> fetches[feed.fetching] === feed
+            else -> false
         }
 
         private fun close() {
@@ -282,7 +340,7 @@ public class Reactive(
             val seen = HashSet<Node>()
             fun walk(node: Node): Boolean {
                 if (!seen.add(node)) return false
-                if (node is Subscription) return node.pending
+                if (node is Feed) return node.pending
                 return node.reads.any { walk(it) }
             }
             return walk(root)
@@ -290,7 +348,7 @@ public class Reactive(
 
         /** Brings [node] up to date: computes it again if anything it read has changed since it last did. */
         private fun pull(node: Node) {
-            if (node is Subscription || node.verifiedAt == batch || node in computing) return
+            if (node is Feed || node.verifiedAt == batch || node in computing) return
             if (node.computedAt == 0L || (node.stale && changed(node))) compute(node)
             node.stale = false
             node.verifiedAt = batch
@@ -321,6 +379,8 @@ public class Reactive(
                     }
                     is Stored -> computeStored(node).let { result -> (result != node.result).also { node.result = result } }
                     is Probe -> computeProbe(node).let { result -> (result != node.result).also { node.result = result } }
+                    is Match -> computeMatch(node).let { result -> (result != node.result).also { node.result = result } }
+                    is Remote -> computeRemote(node).let { result -> (result != node.result).also { node.result = result } }
                     else -> false
                 }
             } finally {
@@ -358,6 +418,48 @@ public class Reactive(
             is Delivery.Ended -> Result.Ok(false)
         }
 
+        private fun computeMatch(node: Match): Result {
+            val route = remotes ?: return Result.Ok(null)
+            val subscription = depend(subscriptions[route] ?: subscription(route))
+            val definitions = when (val delivery = subscription.delivery) {
+                null -> return if (subscription.givenUp) Result.Ok(null) else Result.Waiting("Waiting for the remote routes at $route")
+                else -> definitions(delivery)
+            }
+            // The shortest route that matches decides, as the outermost stored expression does; then the first pattern.
+            for (n in 1..node.route.size) {
+                val prefix = node.route.subList(0, n)
+                for (definition in definitions) {
+                    if (definition.pattern.size != n) continue
+                    val item = definition.capture(prefix) ?: continue
+                    return Result.Ok(Matched(prefix, item, definition.data))
+                }
+            }
+            return Result.Ok(null)
+        }
+
+        private var definitionsFrom: Delivery? = null
+        private var definitions: List<RemoteRoute> = emptyList()
+
+        /** The remote routes [delivery] defines, read once for every route matched against them. */
+        private fun definitions(delivery: Delivery): List<RemoteRoute> {
+            if (delivery !== definitionsFrom) {
+                definitionsFrom = delivery
+                definitions = ((delivery as? Delivery.Raw)?.value as? List<*>).orEmpty().mapNotNull { RemoteRoute.of(it) }
+            }
+            return definitions
+        }
+
+        private fun computeRemote(node: Remote): Result {
+            val match = depend(matches.getOrPut(node.route) { Match(node.route) }).result
+            val matched = (match as? Result.Ok)?.value as? Matched
+            if (matched == null || matched.route != node.route) return match as? Result.Waiting ?: Result.Bad("No remote route at ${node.route}")
+            return try {
+                Result.Ok(engine.compute(matched.data, matched.item))
+            } catch (e: ComputeException) {
+                if (e.loading) Result.Waiting(e.message) else Result.Bad(e.message)
+            }
+        }
+
         /** Records that what is computing reads [node], and brings it up to date. */
         private fun <N : Node> depend(node: N): N {
             computing.lastOrNull()?.reads?.add(node)
@@ -370,7 +472,7 @@ public class Reactive(
                 pending++
                 subscription.job = scope.launch {
                     val ended = try {
-                        source.stream(route).collect { events.send(Event.Deliver(subscription, Delivery.Raw(it))) }
+                        source.stream(route).collect { inbox.send(Message.Deliver(subscription, Delivery.Raw(it))) }
                         Delivery.Ended(null)
                     } catch (e: CancellationException) {
                         // Cancelled from outside: nothing to say. From inside, such as a timeout in the source: ended.
@@ -379,7 +481,7 @@ public class Reactive(
                     } catch (e: Exception) {
                         Delivery.Ended(e)
                     }
-                    events.send(Event.Deliver(subscription, ended))
+                    inbox.send(Message.Deliver(subscription, ended))
                 }
             }
         }
@@ -406,6 +508,13 @@ public class Reactive(
                     }
                     is Stored -> if (stored[node.route] === node) stored.remove(node.route)
                     is Probe -> if (probes[node.route] === node) probes.remove(node.route)
+                    is Fetch -> if (fetches[node.fetching] === node) {
+                        fetches.remove(node.fetching)
+                        node.job?.cancel()
+                        if (node.pending) pending--
+                    }
+                    is Match -> if (matches[node.route] === node) matches.remove(node.route)
+                    is Remote -> if (remoteValues[node.route] === node) remoteValues.remove(node.route)
                 }
                 forget(node)
             }
@@ -415,7 +524,7 @@ public class Reactive(
         private fun Context.result(node: Node, route: Route): Result {
             if (node in computing) {
                 val from = computing.indexOf(node)
-                val cycle = computing.subList(from, computing.size).map { (it as? Stored)?.route } + listOf(route)
+                val cycle = computing.subList(from, computing.size).map { (it as? Stored)?.route ?: (it as? Remote)?.route } + listOf(route)
                 // Built now, not lazily: the stack will have changed by the time a lazy reason is read.
                 computing.last().reads.add(node)
                 fail("Cycle: ${cycle.filterNotNull().joinToString(" → ")}")
@@ -424,6 +533,8 @@ public class Reactive(
             return when (node) {
                 is Stored -> node.result
                 is Probe -> node.result
+                is Remote -> node.result
+                is Match -> node.result
                 is Subscription -> when (val delivery = node.delivery) {
                     null -> Result.Waiting("Waiting for $route")
                     is Delivery.Raw -> delivery.value?.let { Result.Ok(it) } ?: Result.Bad("Nothing at $route")
@@ -447,6 +558,18 @@ public class Reactive(
                     else -> fail { "Bad key ${key ?: "null"}" }
                 }
             }
+            // A remote route serves the routes at and beneath it, before the store is asked.
+            if (remotes != null && !route.startsWith(remotes)) {
+                when (val match = result(matches.getOrPut(route) { Match(route) }, route)) {
+                    is Result.Waiting -> loading(match.message)
+                    is Result.Ok -> (match.value as? Matched)?.let { matched ->
+                        val inside = unwrap(result(remoteValues.getOrPut(matched.route) { Remote(matched.route) }, matched.route))
+                            .lookup(route.subList(matched.route.size, route.size))
+                        return if (inside === Absent) fail("Nothing at $route") else inside
+                    }
+                    is Result.Bad -> Unit
+                }
+            }
             // A route inside a stored expression reads into what it computes to: the outermost one decides. Every
             // route is read before any is waited for, so that one evaluation finds them all.
             var unknown: String? = null
@@ -467,12 +590,80 @@ public class Reactive(
             if (unknown != null) loading(unknown)
             return unwrap(whole)
         }
+
+        /** The response to the request [spec] describes, fetched once for everything that reads it. */
+        private fun Context.fetch(spec: Any?): Any? {
+            val client = http ?: fail("No Http was given to Reactive, so `$HTTP` can't fetch")
+            val fetching = with(HttpSpec) { fetching(spec) }
+            val fetch = depend(fetches[fetching] ?: fetch(fetching, client))
+            return when (val delivery = fetch.delivery) {
+                null -> loading("Waiting for $fetching")
+                is Delivery.Raw -> delivery.value
+                is Delivery.Ended -> fail("$fetching failed: ${delivery.error?.let { it.message ?: it::class.simpleName }}")
+            }
+        }
+
+        private fun fetch(fetching: Fetching, client: Http): Fetch = Fetch(fetching).also { fetch ->
+            fetches[fetching] = fetch
+            pending++
+            fetch.job = scope.launch {
+                val request = fetching.request
+                val action = fetching.action
+                val started = TimeSource.Monotonic.markNow()
+                fun event(phase: String, status: Int? = null, error: String? = null) {
+                    if (action == null) return
+                    emit("$action.request.$phase", buildMap {
+                        put("url", request.url)
+                        put("method", request.method)
+                        if (status != null) put("status", status)
+                        if (error != null) put("error", error)
+                        if (phase != "started") put("duration", started.elapsedNow().inWholeMilliseconds)
+                    })
+                }
+                event("started")
+                val delivery = try {
+                    val timeout = request.timeout
+                    val response = if (timeout == null) client.send(request)
+                    else withTimeoutOrNull(timeout) { client.send(request) } ?: throw HttpTimeoutException(timeout)
+                    val value = HttpSpec.value(request, response)
+                    val error = value["error"] as String?
+                    event(if (error == null) "succeeded" else "failed", response.status, error)
+                    Delivery.Raw(value)
+                } catch (e: CancellationException) {
+                    // Cancelled from outside, because nothing reads it any more: nothing to deliver.
+                    if (!currentCoroutineContext().isActive) {
+                        event("cancelled")
+                        throw e
+                    }
+                    event("failed", error = e.message ?: e::class.simpleName)
+                    Delivery.Ended(e)
+                } catch (e: Exception) {
+                    event("failed", error = e.message ?: e::class.simpleName)
+                    Delivery.Ended(e)
+                }
+                inbox.send(Message.Deliver(fetch, delivery))
+            }
+        }
     }
+
+    /** Tells the app [name] happened, without letting what it does with it change anything here. */
+    private fun emit(name: String, context: Map<String, Any?>) {
+        try {
+            events(name, context)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // An event never changes what is computed.
+        }
+    }
+
+    private class HttpTimeoutException(timeout: Duration) : Exception("No response within $timeout")
 
     private object NoElement
 
     private companion object {
         const val FROM = "from"
+        const val HTTP = "http"
         const val MAX_SETTLE_WINDOWS = 20
     }
 }
@@ -510,6 +701,36 @@ private fun Any?.lookup(path: List<Any>): Any? {
         }
     }
     return value
+}
+
+private fun Route.startsWith(prefix: Route): Boolean = size >= prefix.size && subList(0, prefix.size) == prefix
+
+/** A remote route's definition: a [pattern] of keys, `{name}` capturing a key, and the [data] it serves. */
+private class RemoteRoute(val pattern: List<Any?>, val data: Any?) {
+
+    /** What the pattern captures from [route], of the same length, or null if it doesn't match. */
+    fun capture(route: Route): Map<String, Any?>? {
+        var item: MutableMap<String, Any?>? = null
+        for (i in pattern.indices) {
+            val segment = pattern[i]
+            val name = (segment as? String)?.let { parameter.matchEntire(it)?.groupValues?.get(1) }
+            if (name != null) (item ?: LinkedHashMap<String, Any?>().also { item = it })[name] = route[i]
+            else if (!jsonEquals(segment, route[i])) return null
+        }
+        return item ?: emptyMap()
+    }
+
+    companion object {
+        private val parameter = Regex("""\{([A-Za-z_][A-Za-z0-9_]*)\}""")
+
+        /** The definition [value] holds, or null if it isn't one: `{"route": [...], "data": ...}`. */
+        fun of(value: Any?): RemoteRoute? {
+            val map = value as? Map<*, *> ?: return null
+            val pattern = map["route"] as? List<*> ?: return null
+            if (pattern.isEmpty() || "data" !in map || pattern.any { it !is String && it !is Number }) return null
+            return RemoteRoute(pattern, map["data"])
+        }
+    }
 }
 
 private fun Any?.isExpression(): Boolean = this is Map<*, *> && Compute.RETURNS in this
