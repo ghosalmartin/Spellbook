@@ -1,0 +1,72 @@
+package spellbook
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import com.networknt.schema.InputFormat
+import com.networknt.schema.JsonSchemaFactory
+import com.networknt.schema.SchemaValidatorsConfig
+import com.networknt.schema.SpecVersion
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** The generated schema, checked by an independent JSON Schema implementation. */
+internal class SchemaTest {
+
+    private val factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
+    private val schema = factory.getSchema(Schema.json(), InputFormat.JSON, SchemaValidatorsConfig.builder().build())
+
+    private fun problems(value: Any?) = schema.validate(Json.write(value), InputFormat.JSON).map { it.message }
+
+    private fun valid(value: Any?) = assertEquals(emptyList(), problems(value), "Expected valid: $value")
+    private fun invalid(value: Any?) = assertTrue(problems(value).isNotEmpty(), "Expected invalid: $value")
+
+    @Test
+    fun `the schema is valid draft 2020-12`() {
+        val meta = factory.getSchema(java.net.URI("https://json-schema.org/draft/2020-12/schema"))
+        assertEquals(emptyList(), meta.validate(ObjectMapper().readTree(Schema.json())).map { it.message })
+    }
+
+    @Test
+    fun `literals are values`() {
+        valid(1)
+        valid("text")
+        valid(listOf(1, mapOf("a" to null)))
+        valid(mapOf("a" to 1))
+    }
+
+    @Test
+    fun `expressions are checked`() {
+        valid(returns("yes", mapOf("if" to listOf(true, returns("exists", mapOf("value" to 1)))), default = false))
+        valid(returns("either", listOf(mapOf("condition" to false, "value" to 1), mapOf("value" to 2))))
+        valid(returns("comparison", mapOf("less" to mapOf("first_operand" to returns("count", mapOf("of" to listOf(1))), "second_operand" to 5))))
+        valid(returns("array_sort", mapOf("array" to listOf(3, 1), "predicates" to listOf(mapOf("order" to "ascending")))))
+        valid(returns("array_group", mapOf("array" to listOf(1, 2, 3), "into" to mapOf("counts" to listOf(2), "overflow" to "patterned"))))
+        valid(returns("map", mapOf("src" to mapOf("a" to 1), "copy" to listOf(mapOf("value" to returns("item", listOf("a")), "to" to listOf("b", 0))))))
+        valid(returns("date", mapOf("from" to mapOf("iso" to "2024-01-01T00:00:00Z"))))
+        valid(returns("number", mapOf("from" to mapOf("floor" to 1.5))))
+    }
+
+    @Test
+    fun `mistakes are caught`() {
+        invalid(returns("nope", emptyMap<String, Any?>()))
+        invalid(mapOf("{returns}" to mapOf("yes" to emptyMap<String, Any?>(), "this" to emptyMap<String, Any?>())))
+        invalid(returns("yes", mapOf("iff" to listOf(true))))
+        invalid(returns("yes", mapOf("if" to listOf("true"))))
+        invalid(returns("array_subscript", mapOf("of" to listOf(1))))
+        invalid(returns("comparison", mapOf("less" to mapOf("first_operand" to 1))))
+        invalid(returns("array_sort", mapOf("array" to listOf(1), "predicates" to listOf(mapOf("order" to "up")))))
+        invalid(returns("array_group", mapOf("array" to listOf(1), "into" to mapOf("counts" to listOf(1)), "by" to mapOf("value" to 1))))
+        invalid(returns("yes", mapOf("if" to listOf(returns("nope", null)))))
+    }
+
+    @Test
+    fun `defaults are values`() {
+        invalid(returns("yes", emptyMap<String, Any?>(), default = returns("nope", null)))
+    }
+
+    @Test
+    fun `custom keywords without a signature accept any spec`() {
+        val schema = factory.getSchema(Schema.json(Compute.standard + ("greet" to Keyword { "hi" })), InputFormat.JSON, SchemaValidatorsConfig.builder().build())
+        assertEquals(emptyList(), schema.validate(Json.write(returns("greet", mapOf("anything" to 1))), InputFormat.JSON).map { it.message })
+    }
+}

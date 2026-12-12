@@ -1,0 +1,1109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ghosalmartin/Spellbook/main/schema.json",
+  "title": "Spellbook",
+  "description": "A value that may hold {returns} expressions. Any JSON is a value; a map with a {returns} key must be a valid expression.",
+  "$ref": "#/$defs/value",
+  "$defs": {
+    "value": {
+      "description": "Any value. A map with a {returns} key is an expression and must be valid.",
+      "if": {
+        "type": "object",
+        "required": ["{returns}"]
+      },
+      "then": {
+        "$ref": "#/$defs/expression"
+      }
+    },
+    "expression": {
+      "description": "An expression: {\"{returns}\": {keyword: spec}}, with an optional default used if it fails.",
+      "type": "object",
+      "properties": {
+        "{returns}": {
+          "description": "Exactly one keyword and its spec.",
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 1,
+          "properties": {
+            "array_filter": {
+              "description": "The elements of `array` for which `predicate` is true. Inside the predicate, `item` reads the element.",
+              "type": "object",
+              "properties": {
+                "array": {
+                  "description": "The elements to filter.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/value"
+                          },
+                          {
+                            "$ref": "#/$defs/expression"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "predicate": {
+                  "description": "Computed for each element.",
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                }
+              },
+              "required": ["array", "predicate"],
+              "additionalProperties": false
+            },
+            "array_group": {
+              "description": "The elements of `array` in groups, either `into` groups of given sizes or `by` a computed value.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "array": {
+                      "description": "The elements to group.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/$defs/value"
+                              },
+                              {
+                                "$ref": "#/$defs/expression"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    },
+                    "into": {
+                      "description": "Groups of given sizes.",
+                      "type": "object",
+                      "properties": {
+                        "counts": {
+                          "description": "The sizes of the groups.",
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "$ref": "#/$defs/expression"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "overflow": {
+                          "description": "What to do with elements left after the counts: drop them, repeat the counts, or put them in one more group.",
+                          "anyOf": [
+                            {
+                              "enum": ["trimmed", "patterned", "grouped"]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "remainder": {
+                          "description": "What to do with a last group too small for its count: drop it.",
+                          "anyOf": [
+                            {
+                              "enum": ["trimmed"]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["counts"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["array", "into"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "array": {
+                      "description": "The elements to group.",
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "$ref": "#/$defs/value"
+                              },
+                              {
+                                "$ref": "#/$defs/expression"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    },
+                    "by": {
+                      "description": "Groups of elements with equal values.",
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "description": "Computed for each element; elements with equal values share a group.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "order": {
+                          "description": "The order of the groups by value; ascending if absent.",
+                          "anyOf": [
+                            {
+                              "enum": ["ascending", "descending"]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["value"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["array", "by"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "array_map": {
+              "description": "Each element of `over` with `copy` applied as `map` does, into the element or a new map.",
+              "type": "object",
+              "properties": {
+                "over": {
+                  "description": "The elements to map.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/value"
+                          },
+                          {
+                            "$ref": "#/$defs/expression"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "copy": {
+                  "description": "The values to copy, read from each element, and where to.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "description": "The value to copy.",
+                                "$ref": "#/$defs/value"
+                              },
+                              "to": {
+                                "description": "Where to put it; an empty path replaces the whole value.",
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "items": {
+                                      "anyOf": [
+                                        {
+                                          "oneOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "integer"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "$ref": "#/$defs/expression"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "$ref": "#/$defs/expression"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": ["value", "to"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "$ref": "#/$defs/expression"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "into_self": {
+                  "description": "Copy into each element rather than into a new map.",
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "flattened": {
+                  "description": "Flatten list results into one list.",
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                }
+              },
+              "required": ["over"],
+              "additionalProperties": false
+            },
+            "array_slice": {
+              "description": "The elements of `of` from `from` up to but not including `to`, clamped to the list; fails on an empty list.",
+              "type": "object",
+              "properties": {
+                "of": {
+                  "description": "The list to slice.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/value"
+                          },
+                          {
+                            "$ref": "#/$defs/expression"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "from": {
+                  "description": "The first index; 0 if absent.",
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "to": {
+                  "description": "The index to stop before; the end if absent.",
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "reversed": {
+                  "description": "Reverse the list first.",
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                }
+              },
+              "required": ["of"],
+              "additionalProperties": false
+            },
+            "array_sort": {
+              "description": "The elements of `array` sorted by each predicate in turn, keeping the order of ties.",
+              "type": "object",
+              "properties": {
+                "array": {
+                  "description": "The elements to sort.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/value"
+                          },
+                          {
+                            "$ref": "#/$defs/expression"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "predicates": {
+                  "description": "What to sort by, most significant first.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key_path": {
+                        "description": "Where to find the sort key in each element; the element itself if absent.",
+                        "type": "array",
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "integer"
+                            }
+                          ]
+                        }
+                      },
+                      "order": {
+                        "description": "The direction.",
+                        "enum": ["ascending", "descending"]
+                      }
+                    },
+                    "required": ["order"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["array"],
+              "additionalProperties": false
+            },
+            "array_subscript": {
+              "description": "The element of `of` at `index`.",
+              "type": "object",
+              "properties": {
+                "index": {
+                  "description": "The index.",
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "of": {
+                  "description": "The list.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "$ref": "#/$defs/value"
+                          },
+                          {
+                            "$ref": "#/$defs/expression"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "reversed": {
+                  "description": "Count from the end.",
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                }
+              },
+              "required": ["index", "of"],
+              "additionalProperties": false
+            },
+            "array_zip": {
+              "description": "The lists in `together` interleaved, one element of each per group, up to the shortest list.",
+              "type": "object",
+              "properties": {
+                "together": {
+                  "description": "The lists to interleave.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "anyOf": [
+                                {
+                                  "$ref": "#/$defs/value"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "$ref": "#/$defs/expression"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "flattened": {
+                  "description": "Return one flat list instead of groups.",
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                }
+              },
+              "required": ["together"],
+              "additionalProperties": false
+            },
+            "comparison": {
+              "description": "Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `greater` or `less`.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "equal": {
+                      "description": "The operands to compare.",
+                      "type": "object",
+                      "properties": {
+                        "first_operand": {
+                          "description": "The first operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "second_operand": {
+                          "description": "The second operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "not": {
+                          "description": "Negate the answer.",
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["first_operand", "second_operand"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["equal"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "matching": {
+                      "description": "The operands to compare.",
+                      "type": "object",
+                      "properties": {
+                        "first_operand": {
+                          "description": "The first operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "second_operand": {
+                          "description": "The second operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "not": {
+                          "description": "Negate the answer.",
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["first_operand", "second_operand"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["matching"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "greater": {
+                      "description": "The operands to compare.",
+                      "type": "object",
+                      "properties": {
+                        "first_operand": {
+                          "description": "The first operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "second_operand": {
+                          "description": "The second operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "not": {
+                          "description": "Negate the answer.",
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["first_operand", "second_operand"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["greater"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "less": {
+                      "description": "The operands to compare.",
+                      "type": "object",
+                      "properties": {
+                        "first_operand": {
+                          "description": "The first operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "second_operand": {
+                          "description": "The second operand.",
+                          "$ref": "#/$defs/value"
+                        },
+                        "not": {
+                          "description": "Negate the answer.",
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["first_operand", "second_operand"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["less"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "count": {
+              "description": "The number of elements in a list, entries in a map or characters in a string; 0 if it is missing or fails.",
+              "type": "object",
+              "properties": {
+                "of": {
+                  "description": "What to count.",
+                  "$ref": "#/$defs/value"
+                }
+              },
+              "additionalProperties": false
+            },
+            "date": {
+              "description": "A date, from seconds `since` the Unix epoch or `from` an ISO 8601 string.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "since": {
+                      "description": "Seconds since the Unix epoch.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "epoch": {
+                              "description": "Seconds since 1970-01-01.",
+                              "anyOf": [
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["epoch"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["since"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "description": "An ISO 8601 string.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "iso": {
+                              "description": "An ISO 8601 date, such as 2024-01-01T00:00:00Z.",
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "$ref": "#/$defs/expression"
+                                }
+                              ]
+                            }
+                          },
+                          "required": ["iso"],
+                          "additionalProperties": false
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["from"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "either": {
+              "description": "The value of the first `this` that succeeds, like a chain of if and else if.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "condition": {
+                            "description": "Whether to return the value; true if absent.",
+                            "anyOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "$ref": "#/$defs/expression"
+                              }
+                            ]
+                          },
+                          "value": {
+                            "description": "The value.",
+                            "$ref": "#/$defs/value"
+                          }
+                        },
+                        "required": ["value"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "$ref": "#/$defs/expression"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "$ref": "#/$defs/expression"
+                }
+              ]
+            },
+            "error": {
+              "description": "Always fails with its `message`, to reach a `default` or the next branch of an `either`.",
+              "type": "object",
+              "properties": {
+                "message": {
+                  "description": "Why it failed.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                }
+              },
+              "required": ["message"],
+              "additionalProperties": false
+            },
+            "exists": {
+              "description": "Whether its `value` computes without failing.",
+              "type": "object",
+              "properties": {
+                "value": {
+                  "description": "The value to try.",
+                  "$ref": "#/$defs/value"
+                }
+              },
+              "additionalProperties": false
+            },
+            "item": {
+              "description": "The value at a key path in the current element, inside `array_filter`, `array_map`, `array_group` or `map`.",
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ]
+              }
+            },
+            "map": {
+              "description": "`src` (or `dst`) with computed values copied in at key paths. Inside, `item` reads from `src`.",
+              "type": "object",
+              "properties": {
+                "src": {
+                  "description": "The source, which `item` reads from.",
+                  "$ref": "#/$defs/value"
+                },
+                "dst": {
+                  "description": "Where to copy into; `src` if absent.",
+                  "$ref": "#/$defs/value"
+                },
+                "copy": {
+                  "description": "The values to copy and where to.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "description": "The value to copy.",
+                                "$ref": "#/$defs/value"
+                              },
+                              "to": {
+                                "description": "Where to put it; an empty path replaces the whole value.",
+                                "anyOf": [
+                                  {
+                                    "type": "array",
+                                    "items": {
+                                      "anyOf": [
+                                        {
+                                          "oneOf": [
+                                            {
+                                              "type": "string"
+                                            },
+                                            {
+                                              "type": "integer"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "$ref": "#/$defs/expression"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  {
+                                    "$ref": "#/$defs/expression"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": ["value", "to"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "$ref": "#/$defs/expression"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                }
+              },
+              "required": ["src"],
+              "additionalProperties": false
+            },
+            "number": {
+              "description": "The `abs`, `ceil` or `floor` of a number. Integers stay integers.",
+              "type": "object",
+              "properties": {
+                "from": {
+                  "description": "The operation and its number.",
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "abs": {
+                          "description": "The number.",
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["abs"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ceil": {
+                          "description": "The number.",
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["ceil"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "floor": {
+                          "description": "The number.",
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["floor"],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              },
+              "required": ["from"],
+              "additionalProperties": false
+            },
+            "seconds": {
+              "description": "The number of seconds `from` one date `to` another.",
+              "type": "object",
+              "properties": {
+                "from": {
+                  "description": "The earlier date.",
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "to": {
+                  "description": "The later date.",
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                }
+              },
+              "required": ["from", "to"],
+              "additionalProperties": false
+            },
+            "this": {
+              "description": "Its `value`, or a failure if its `condition` is false, so that `either` moves on.",
+              "type": "object",
+              "properties": {
+                "condition": {
+                  "description": "Whether to return the value; true if absent.",
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "value": {
+                  "description": "The value.",
+                  "$ref": "#/$defs/value"
+                }
+              },
+              "required": ["value"],
+              "additionalProperties": false
+            },
+            "yes": {
+              "description": "True when every `if` is true and no `unless` is.",
+              "type": "object",
+              "properties": {
+                "if": {
+                  "description": "Conditions that must all be true.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "$ref": "#/$defs/expression"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                },
+                "unless": {
+                  "description": "Conditions that must all be false.",
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "$ref": "#/$defs/expression"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "default": {
+          "description": "The value to use if the expression fails. May itself be an expression.",
+          "$ref": "#/$defs/value"
+        }
+      },
+      "required": ["{returns}"],
+      "additionalProperties": false
+    }
+  }
+}

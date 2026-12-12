@@ -31,6 +31,10 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        jvmTest.dependencies {
+            // Checks the generated schema with an independent JSON Schema implementation.
+            implementation("com.networknt:json-schema-validator:1.5.1")
+        }
     }
 }
 

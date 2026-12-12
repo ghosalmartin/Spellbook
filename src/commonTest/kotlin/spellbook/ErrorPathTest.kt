@@ -50,8 +50,8 @@ class ErrorPathTest {
             mapOf("condition" to false, "value" to 1),
             mapOf("condition" to "maybe", "value" to 2),
         )))
-        assertEquals(listOf("either"), e.path)
-        assertEquals("either: No branch succeeded, the last because [1].condition: Expected a boolean but got \"maybe\"", e.message)
+        assertEquals(listOf("either", 1, "condition"), e.path)
+        assertEquals("either[1].condition: No branch succeeded; the last failed because Expected a boolean but got \"maybe\"", e.message)
     }
 
     @Test
@@ -87,6 +87,12 @@ class ErrorPathTest {
         val e = failure(returns("yes", mapOf("if" to listOf(returns("nope", null)))))
         assertEquals(listOf("yes", "if", 0), e.path)
         assertEquals("yes.if[0]: Unknown keyword 'nope'", e.message)
+    }
+
+    @Test
+    fun `a failing default says so`() {
+        val e = failure(returns("error", mapOf("message" to "first"), default = returns("array_subscript", mapOf("index" to 9, "of" to listOf(1)))))
+        assertEquals(listOf("default", "array_subscript"), e.path)
     }
 
     @Test

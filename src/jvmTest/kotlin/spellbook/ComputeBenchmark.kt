@@ -41,6 +41,12 @@ internal class ComputeBenchmark {
             mapOf("value" to r("item", listOf("price")), "to" to listOf("cost", "amount")),
             mapOf("value" to r("item", listOf("id")), "to" to listOf("ids", 0)),
         ))),
+        // Filter 1000 items on a key most of them lack: a failure per element
+        "exists, 1000 missing" to r("array_filter", mapOf("array" to items, "predicate" to r("exists", mapOf("value" to r("item", listOf("missing")))))),
+        // Filter 1000 items with a regular expression
+        "matching, 1000" to r("array_filter", mapOf("array" to items, "predicate" to r("comparison", mapOf("matching" to mapOf("first_operand" to r("item", listOf("title")), "second_operand" to "^Title [0-9]*7$"))))),
+        // Group 1000 items into 1000 groups
+        "group by, 1000 groups" to r("array_group", mapOf("array" to items, "by" to mapOf("value" to r("item", listOf("id"))))),
         // Group 1000 items by category
         "group by, 1000" to r("array_group", mapOf("array" to items, "by" to mapOf("value" to r("item", listOf("category"))))),
     )

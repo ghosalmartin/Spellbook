@@ -20,7 +20,7 @@ internal class ReadmeTest {
 
     @Test
     fun keywords() {
-        val greet = Keyword { spec -> "Hello, ${string(spec.field("name"))}" }
+        val greet = Keyword { spec -> "Hello, ${string(spec, "name")}" }
         val compute = Compute(Compute.standard + ("greet" to greet))
 
         assertEquals("Hello, Ada", compute.compute(mapOf("{returns}" to mapOf("greet" to mapOf("name" to "Ada")))))

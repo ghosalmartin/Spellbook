@@ -32,53 +32,267 @@ compute.compute(mapOf(
 ))  // 0
 ```
 
-Anything that isn't an expression is a literal and comes back as it is.
+Anything that isn't an expression is a literal and comes back as it is, without looking inside: an expression nested in a literal map or list is data, not evaluated. Where a keyword reads a list field (as `yes.if` or `array_filter.array` do), each element of the list may be an expression.
+
+Dates are `kotlinx.datetime.Instant`s. Where a date is expected, an ISO 8601 string or a number of seconds since the Unix epoch (1970-01-01) also works, and dates compare with both.
 
 ## Keywords
 
-| Keyword | Computes |
-|---|---|
-| `yes` | Whether every `if` is true and no `unless` is |
-| `this` | Its `value`, failing if its `condition` is false |
-| `either` | The first of a list of `this` that succeeds |
-| `exists` | Whether its `value` computes without failing |
-| `comparison` | `equal`, `matching` (a regular expression), `greater` or `less` between two operands, optionally `not` |
-| `error` | Always fails with its `message`, to reach a `default` or the next `either` |
-| `count` | The size of a list, map or string, or 0 if it is missing or fails |
-| `number` | The `abs`, `ceil` or `floor` of a number |
-| `date` | A date since the Unix `epoch` or from an `iso` 8601 string |
-| `seconds` | The seconds `from` one date `to` another |
-| `item` | The value at a key path in the current element |
-| `map` | `src` with computed values copied in at key paths |
-| `array_filter` | The elements for which a `predicate` is true |
-| `array_map` | Each element with `map`'s copies applied, optionally flattened |
-| `array_sort` | The elements sorted by key paths, ascending or descending |
-| `array_slice` | The elements `from` one index `to` another, optionally reversed |
-| `array_subscript` | The element at an `index`, optionally from the end |
-| `array_zip` | Several arrays interleaved |
-| `array_group` | The elements in groups `into` sizes, or `by` a computed value |
+Every keyword describes its spec with a `Signature`, from which the reference below and the JSON Schema in [`schema.json`](schema.json) are generated (`Reference.markdown()` and `Schema.json()`). Tests keep both in step with the code.
+
+The schema checks that every expression names a known keyword and has the fields that keyword reads, of the right types, and no others. Give it to a model as the schema to write against, or validate content with it before it ships.
+
+<!-- keywords -->
+
+### `array_filter`
+
+The elements of `array` for which `predicate` is true. Inside the predicate, `item` reads the element.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `array` | list of any | yes | yes | The elements to filter. |
+| `predicate` | boolean | yes | yes | Computed for each element. |
+
+### `array_group`
+
+The elements of `array` in groups, either `into` groups of given sizes or `by` a computed value.
+
+One of:
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `array` | list of any | yes | yes | The elements to group. |
+| `into` | {counts, overflow?, remainder?} | yes | no | Groups of given sizes. |
+| `into.counts` | list of integer | yes | yes | The sizes of the groups. |
+| `into.overflow` | `trimmed` or `patterned` or `grouped` | no | yes | What to do with elements left after the counts: drop them, repeat the counts, or put them in one more group. |
+| `into.remainder` | `trimmed` | no | yes | What to do with a last group too small for its count: drop it. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `array` | list of any | yes | yes | The elements to group. |
+| `by` | {value, order?} | yes | no | Groups of elements with equal values. |
+| `by.value` | any | yes | yes | Computed for each element; elements with equal values share a group. |
+| `by.order` | `ascending` or `descending` | no | yes | The order of the groups by value; ascending if absent. |
+
+### `array_map`
+
+Each element of `over` with `copy` applied as `map` does, into the element or a new map.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `over` | list of any | yes | yes | The elements to map. |
+| `copy` | list of {value, to} | no | yes | The values to copy, read from each element, and where to. |
+| `copy[].value` | any | yes | yes | The value to copy. |
+| `copy[].to` | key path | yes | yes | Where to put it; an empty path replaces the whole value. |
+| `into_self` | boolean | no | yes | Copy into each element rather than into a new map. |
+| `flattened` | boolean | no | yes | Flatten list results into one list. |
+
+### `array_slice`
+
+The elements of `of` from `from` up to but not including `to`, clamped to the list; fails on an empty list.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `of` | list of any | yes | yes | The list to slice. |
+| `from` | integer | no | yes | The first index; 0 if absent. |
+| `to` | integer | no | yes | The index to stop before; the end if absent. |
+| `reversed` | boolean | no | yes | Reverse the list first. |
+
+### `array_sort`
+
+The elements of `array` sorted by each predicate in turn, keeping the order of ties.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `array` | list of any | yes | yes | The elements to sort. |
+| `predicates` | list of {key_path?, order} | no | no | What to sort by, most significant first. |
+| `predicates[].key_path` | key path | no | no | Where to find the sort key in each element; the element itself if absent. |
+| `predicates[].order` | `ascending` or `descending` | yes | no | The direction. |
+
+### `array_subscript`
+
+The element of `of` at `index`.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `index` | integer | yes | yes | The index. |
+| `of` | list of any | yes | yes | The list. |
+| `reversed` | boolean | no | yes | Count from the end. |
+
+### `array_zip`
+
+The lists in `together` interleaved, one element of each per group, up to the shortest list.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `together` | list of list of any | yes | yes | The lists to interleave. |
+| `flattened` | boolean | no | yes | Return one flat list instead of groups. |
+
+### `comparison`
+
+Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `greater` or `less`.
+
+One of:
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `equal` | {first_operand, second_operand, not?} | yes | no | The operands to compare. |
+| `equal.first_operand` | any | yes | yes | The first operand. |
+| `equal.second_operand` | any | yes | yes | The second operand. |
+| `equal.not` | boolean | no | yes | Negate the answer. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `matching` | {first_operand, second_operand, not?} | yes | no | The operands to compare. |
+| `matching.first_operand` | any | yes | yes | The first operand. |
+| `matching.second_operand` | any | yes | yes | The second operand. |
+| `matching.not` | boolean | no | yes | Negate the answer. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `greater` | {first_operand, second_operand, not?} | yes | no | The operands to compare. |
+| `greater.first_operand` | any | yes | yes | The first operand. |
+| `greater.second_operand` | any | yes | yes | The second operand. |
+| `greater.not` | boolean | no | yes | Negate the answer. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `less` | {first_operand, second_operand, not?} | yes | no | The operands to compare. |
+| `less.first_operand` | any | yes | yes | The first operand. |
+| `less.second_operand` | any | yes | yes | The second operand. |
+| `less.not` | boolean | no | yes | Negate the answer. |
+
+### `count`
+
+The number of elements in a list, entries in a map or characters in a string; 0 if it is missing or fails.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `of` | any | no | yes | What to count. |
+
+### `date`
+
+A date, from seconds `since` the Unix epoch or `from` an ISO 8601 string.
+
+One of:
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `since` | {epoch} | yes | yes | Seconds since the Unix epoch. |
+| `since.epoch` | number | yes | yes | Seconds since 1970-01-01. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `from` | {iso} | yes | yes | An ISO 8601 string. |
+| `from.iso` | string | yes | yes | An ISO 8601 date, such as 2024-01-01T00:00:00Z. |
+
+### `either`
+
+The value of the first `this` that succeeds, like a chain of if and else if.
+
+Spec: list of {condition?, value}, or an expression.
+
+### `error`
+
+Always fails with its `message`, to reach a `default` or the next branch of an `either`.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `message` | string | yes | yes | Why it failed. |
+
+### `exists`
+
+Whether its `value` computes without failing.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `value` | any | no | yes | The value to try. |
+
+### `item`
+
+The value at a key path in the current element, inside `array_filter`, `array_map`, `array_group` or `map`.
+
+Spec: key path.
+
+### `map`
+
+`src` (or `dst`) with computed values copied in at key paths. Inside, `item` reads from `src`.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `src` | any | yes | yes | The source, which `item` reads from. |
+| `dst` | any | no | yes | Where to copy into; `src` if absent. |
+| `copy` | list of {value, to} | no | yes | The values to copy and where to. |
+| `copy[].value` | any | yes | yes | The value to copy. |
+| `copy[].to` | key path | yes | yes | Where to put it; an empty path replaces the whole value. |
+
+### `number`
+
+The `abs`, `ceil` or `floor` of a number. Integers stay integers.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `from` | {abs} or {ceil} or {floor} | yes | no | The operation and its number. |
+| `from.abs` | number | yes | yes | The number. |
+| `from.ceil` | number | yes | yes | The number. |
+| `from.floor` | number | yes | yes | The number. |
+
+### `seconds`
+
+The number of seconds `from` one date `to` another.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `from` | date | yes | yes | The earlier date. |
+| `to` | date | yes | yes | The later date. |
+
+### `this`
+
+Its `value`, or a failure if its `condition` is false, so that `either` moves on.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `condition` | boolean | no | yes | Whether to return the value; true if absent. |
+| `value` | any | yes | yes | The value. |
+
+### `yes`
+
+True when every `if` is true and no `unless` is.
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `if` | list of boolean | no | yes | Conditions that must all be true. |
+| `unless` | list of boolean | no | yes | Conditions that must all be false. |
+
+<!-- /keywords -->
 
 Add your own by passing more keywords:
 
 ```kotlin
-val greet = Keyword { spec -> "Hello, ${string(spec.field("name"))}" }
+val greet = Keyword { spec -> "Hello, ${string(spec, "name")}" }
 Compute(Compute.standard + ("greet" to greet))
 ```
 
-Evaluation is synchronous and pure. Keywords that wait on data (`from`, `each`, `http`), need a vocabulary (`language`, `dynamic`) or depend on the platform (`as`, `text`) are not here yet.
+Read fields by name, as `string(spec, "name")` does, so that a failure says which field it came from. `Signature` and `keyword(signature) { … }` add your keyword to the schema and the reference.
+
+Evaluation is synchronous and pure, and a `Compute` can be shared between threads. Keywords that wait on data (`from`, `each`, `http`), need a vocabulary (`language`, `dynamic`) or depend on the platform (`as`, `text`) are not here yet.
 
 ## Performance
 
-Failing is ordinary control flow (`either` tries branches, `default` replaces failures), so on the JVM failures skip recording a stack trace. A typical visibility rule computes in about 0.2 µs, and filtering, sorting and grouping 1000 items in about 0.2 ms. Run `BENCHMARK=true ./gradlew jvmTest --tests '*ComputeBenchmark*'` to measure on your machine.
+On the JVM, a typical visibility rule computes in about 0.15 µs, a five-branch `either` in under 0.1 µs, and filtering, sorting and grouping 1000 items in about 0.2 ms. Run `BENCHMARK=true ./gradlew jvmTest --tests '*ComputeBenchmark*'` to measure on your machine.
+
+A failure costs more than a success, around 1 µs on the JVM, because it is thrown (without a stack trace) and caught by the `default`, `exists`, `count` or `either` that handles it. An `either` branch whose `condition` is false moves on without failing. Native targets record a stack trace for every failure, so they pay more. Prefer conditions to failures where an expression is evaluated many times, such as inside `array_filter`.
+
+Expressions nest at most 256 deep (`MAX_DEPTH`), and a key path may index at most 10,000 past the end of a list, so that bad content fails rather than exhausting the stack or memory.
 
 ## Errors
 
 When an expression fails and has no `default`, the `ComputeException` says where, as a path of keyword and field names and list indices, and what went wrong:
 
 ```
-either[1].condition.comparison.less.first_operand: Expected a number but got "abc"
+yes.if[0].comparison.greater.first_operand.number.from.abs: Expected a number but got "ten"
 ```
 
-The same path is available as a list in `ComputeException.path`, so a tool, or a model writing expressions, can go straight to the part to fix.
+The same path is available as a list in `ComputeException.path`, and the message without it in `reason`, so a tool, or a model writing expressions, can go straight to the part to fix. When every branch of an `either` fails, the path points into the last one. When a `default` fails too, its path starts with `default`.
 
 An unknown keyword is a failure like any other, so its `default` applies.

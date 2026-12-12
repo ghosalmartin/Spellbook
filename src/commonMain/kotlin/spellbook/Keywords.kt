@@ -8,41 +8,101 @@ import kotlinx.datetime.Instant
  */
 public object Keywords {
 
+    private val thisShape = Shape.Fields(
+        optional("condition", Shape.Bool, "Whether to return the value; true if absent."),
+        required("value", Shape.Anything, "The value."),
+    )
+
+    private val operands = Shape.Fields(
+        required("first_operand", Shape.Anything, "The first operand."),
+        required("second_operand", Shape.Anything, "The second operand."),
+        optional("not", Shape.Bool, "Negate the answer."),
+    )
+
+    private val copyShape = Shape.Fields(
+        required("value", Shape.Anything, "The value to copy."),
+        required("to", Shape.keyPath(), "Where to put it; an empty path replaces the whole value."),
+    )
+
+    private val order = Shape.Choice(listOf("ascending", "descending"))
+
     /** `yes`: true when every `if` is true and no `unless` is. */
-    public val yes: Keyword = Keyword { spec ->
-        val ifs = if (spec.has("if")) list(spec, "if") { bool(it) } else emptyList()
-        val unless = if (spec.has("unless")) list(spec, "unless") { bool(it) } else emptyList()
-        ifs.all { it } && unless.none { it }
+    public val yes: Keyword = keyword(
+        Signature(
+            "True when every `if` is true and no `unless` is.",
+            Shape.Fields(
+                optional("if", Shape.ListOf(Shape.Bool), "Conditions that must all be true."),
+                optional("unless", Shape.ListOf(Shape.Bool), "Conditions that must all be false."),
+            ),
+        ),
+    ) { spec ->
+        // Stops at the first condition that decides the answer, so later ones may fail without failing it.
+        fun Context.all(name: String, expected: Boolean): Boolean {
+            if (!spec.has(name)) return true
+            return field(spec, name) { list ->
+                val conditions = elements(list)
+                for (i in conditions.indices) {
+                    val condition = try { bool(conditions[i]) } catch (e: ComputeException) { throw e.within(i) }
+                    if (condition != expected) return@field false
+                }
+                true
+            }
+        }
+        all("if", expected = true) && all("unless", expected = false)
     }
 
     /** `this`: its `value`, unless its `condition` is false, which is a failure (so `either` moves on). */
-    public val `this`: Keyword = Keyword { spec ->
+    public val `this`: Keyword = keyword(
+        Signature("Its `value`, or a failure if its `condition` is false, so that `either` moves on.", thisShape),
+    ) { spec ->
         if (!bool(spec, "condition", true)) fail("Condition is false")
         value(spec, "value")
     }
 
     /** `either`: the first of a list of `this` specs that succeeds. Each candidate may itself be an expression. */
-    public val either: Keyword = Keyword { spec ->
-        val these = list(spec) { value(it) }
+    public val either: Keyword = keyword(
+        Signature(
+            "The value of the first `this` that succeeds, like a chain of if and else if.",
+            Shape.ListOf(thisShape),
+            computed = true,
+        ),
+    ) { spec ->
+        val these = elements(spec)
         var last: ComputeException? = null
         for (i in these.indices) {
             try {
-                return@Keyword with(`this`) { compute(these[i]) }
+                // Each candidate is computed only when it is reached, so a later one may fail without failing this.
+                val candidate = value(these[i])
+                // A false condition is the usual way a branch declines, so it moves on without throwing, which
+                // costs far more than the check.
+                if (!bool(candidate, "condition", true)) continue
+                return@keyword value(candidate, "value")
             } catch (e: ComputeException) {
                 last = e.within(i)
             }
         }
-        throw ComputeException("No branch succeeded" + (last?.let { ", the last because ${it.message}" } ?: ""))
+        // Points at the last branch, which is where a fix most often belongs.
+        throw last?.restated("No branch succeeded; the last failed because ${last.reason}") ?: ComputeException("No branches")
     }
 
     /** `exists`: whether its `value` computes without failing. */
-    public val exists: Keyword = Keyword { spec ->
+    public val exists: Keyword = keyword(
+        Signature(
+            "Whether its `value` computes without failing.",
+            Shape.Fields(optional("value", Shape.Anything, "The value to try.")),
+        ),
+    ) { spec ->
         spec.has("value") && try { value(spec, "value"); true } catch (e: ComputeException) { false }
     }
 
     /** `count`: the number of elements, entries or characters `of` has, or 0 when it is missing or fails. */
-    public val count: Keyword = Keyword { spec ->
-        val of = try { value(spec, "of") } catch (e: ComputeException) { return@Keyword 0 }
+    public val count: Keyword = keyword(
+        Signature(
+            "The number of elements in a list, entries in a map or characters in a string; 0 if it is missing or fails.",
+            Shape.Fields(optional("of", Shape.Anything, "What to count.")),
+        ),
+    ) { spec ->
+        val of = try { value(spec, "of") } catch (e: ComputeException) { return@keyword 0 }
         when (of) {
             is List<*> -> of.size
             is Map<*, *> -> of.size
@@ -53,11 +113,21 @@ public object Keywords {
     }
 
     /** `error`: always fails, with its `message`. */
-    public val error: Keyword = Keyword { spec -> fail(string(spec, "message")) }
+    public val error: Keyword = keyword(
+        Signature(
+            "Always fails with its `message`, to reach a `default` or the next branch of an `either`.",
+            Shape.Fields(required("message", Shape.Text, "Why it failed.")),
+        ),
+    ) { spec -> fail(string(spec, "message")) }
 
     /** `item`: the value at a key path in the current element. */
-    public val item: Keyword = Keyword { spec ->
-        val element = element ?: fail("No current element to read ${spec.describe()} from")
+    public val item: Keyword = keyword(
+        Signature(
+            "The value at a key path in the current element, inside `array_filter`, `array_map`, `array_group` or `map`.",
+            Shape.keyPath(computed = false),
+        ),
+    ) { spec ->
+        if (!hasElement) fail { "No current element to read ${spec.describe()} from" }
         val path = spec as? List<*> ?: fail("Expected a key path but got ${spec.describe()}")
         element.at(path)
     }
@@ -66,7 +136,14 @@ public object Keywords {
      * `comparison`: one of `equal`, `matching`, `greater` or `less`, with `first_operand`, `second_operand` and an
      * optional `not`. `matching` is true when the second operand, a regular expression, matches part of the first.
      */
-    public val comparison: Keyword = Keyword { spec ->
+    public val comparison: Keyword = keyword(
+        Signature(
+            "Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `greater` or `less`.",
+            Shape.OneOf(listOf("equal", "matching", "greater", "less").map { op ->
+                Shape.Fields(required(op, operands, "The operands to compare.", computed = false))
+            }),
+        ),
+    ) { spec ->
         val operation = (spec as? Map<*, *>)?.keys?.singleOrNull() as? String
             ?: fail("Expected one of equal, matching, greater or less but got ${spec.describe()}")
         field(spec, operation) { operands ->
@@ -74,14 +151,14 @@ public object Keywords {
             val right = value(operands, "second_operand")
             val not = bool(operands, "not", false)
             val answer = when (operation) {
-                "equal" -> jsonEquals(left, right)
+                "equal" -> equalJson(left, right)
                 "matching" -> {
                     if (left !is String || right !is String) fail("Matching needs two strings but got ${left.describe()} and ${right.describe()}")
-                    Regex(right).containsMatchIn(left)
+                    regex(right).containsMatchIn(left)
                 }
                 "greater", "less" -> {
-                    // Dates are compared as seconds since 2001-01-01, so a date can be compared with a number.
-                    val order = compareJson(left.orderable(), right.orderable())
+                    // A date also compares with a number of seconds since 1970 or an ISO 8601 string. NaN has no order.
+                    val order = compareJson(left, right)
                         ?: fail("Cannot tell which of ${left.describe()} and ${right.describe()} is $operation")
                     if (operation == "greater") order > 0 else order < 0
                 }
@@ -92,7 +169,16 @@ public object Keywords {
     }
 
     /** `map`: copies values computed from `src` into `dst` (which defaults to `src`) at the given key paths. */
-    public val map: Keyword = Keyword { spec ->
+    public val map: Keyword = keyword(
+        Signature(
+            "`src` (or `dst`) with computed values copied in at key paths. Inside, `item` reads from `src`.",
+            Shape.Fields(
+                required("src", Shape.Anything, "The source, which `item` reads from."),
+                optional("dst", Shape.Anything, "Where to copy into; `src` if absent."),
+                optional("copy", Shape.ListOf(copyShape), "The values to copy and where to."),
+            ),
+        ),
+    ) { spec ->
         val src = value(spec, "src")
         val context = with(element = src)
         val dst = if (spec.has("dst")) context.value(spec, "dst") else src
@@ -100,7 +186,15 @@ public object Keywords {
     }
 
     /** `array_filter`: the elements of `array` for which `predicate`, computed with each as the element, is true. */
-    public val arrayFilter: Keyword = Keyword { spec ->
+    public val arrayFilter: Keyword = keyword(
+        Signature(
+            "The elements of `array` for which `predicate` is true. Inside the predicate, `item` reads the element.",
+            Shape.Fields(
+                required("array", Shape.ListOf(Shape.Anything), "The elements to filter."),
+                required("predicate", Shape.Bool, "Computed for each element."),
+            ),
+        ),
+    ) { spec ->
         val array = list(spec, "array")
         val out = ArrayList<Any?>()
         for (i in array.indices) {
@@ -111,7 +205,17 @@ public object Keywords {
     }
 
     /** `array_map`: each element of `over` with `copy` applied as `map` does, into the element or a new map; optionally flattened. */
-    public val arrayMap: Keyword = Keyword { spec ->
+    public val arrayMap: Keyword = keyword(
+        Signature(
+            "Each element of `over` with `copy` applied as `map` does, into the element or a new map.",
+            Shape.Fields(
+                required("over", Shape.ListOf(Shape.Anything), "The elements to map."),
+                optional("copy", Shape.ListOf(copyShape), "The values to copy, read from each element, and where to."),
+                optional("into_self", Shape.Bool, "Copy into each element rather than into a new map."),
+                optional("flattened", Shape.Bool, "Flatten list results into one list."),
+            ),
+        ),
+    ) { spec ->
         var array = list(spec, "over")
         val intoSelf = bool(spec, "into_self", false)
         if (spec.has("copy")) {
@@ -127,7 +231,17 @@ public object Keywords {
     }
 
     /** `array_slice`: the elements of `of` from `from` up to `to`, clamped to the array, optionally reversed first. */
-    public val arraySlice: Keyword = Keyword { spec ->
+    public val arraySlice: Keyword = keyword(
+        Signature(
+            "The elements of `of` from `from` up to but not including `to`, clamped to the list; fails on an empty list.",
+            Shape.Fields(
+                required("of", Shape.ListOf(Shape.Anything), "The list to slice."),
+                optional("from", Shape.Integer, "The first index; 0 if absent."),
+                optional("to", Shape.Integer, "The index to stop before; the end if absent."),
+                optional("reversed", Shape.Bool, "Reverse the list first."),
+            ),
+        ),
+    ) { spec ->
         val of = list(spec, "of")
         if (of.isEmpty()) fail("Array is empty")
         val array = if (bool(spec, "reversed", false)) of.reversed() else of
@@ -138,21 +252,49 @@ public object Keywords {
     }
 
     /** `array_subscript`: the element of `of` at `index`, counting from the end when `reversed`. */
-    public val arraySubscript: Keyword = Keyword { spec ->
+    public val arraySubscript: Keyword = keyword(
+        Signature(
+            "The element of `of` at `index`.",
+            Shape.Fields(
+                required("index", Shape.Integer, "The index."),
+                required("of", Shape.ListOf(Shape.Anything), "The list."),
+                optional("reversed", Shape.Bool, "Count from the end."),
+            ),
+        ),
+    ) { spec ->
         val index = int(spec, "index")
         val array = list(spec, "of")
         (if (bool(spec, "reversed", false)) array.reversed() else array).getOrElse(index) { fail("No element at $index of ${array.describe()}") }
     }
 
     /** `array_sort`: `array` sorted by each predicate in turn (a `key_path` and an `order`), stable for ties. */
-    public val arraySort: Keyword = Keyword { spec ->
+    public val arraySort: Keyword = keyword(
+        Signature(
+            "The elements of `array` sorted by each predicate in turn, keeping the order of ties.",
+            Shape.Fields(
+                required("array", Shape.ListOf(Shape.Anything), "The elements to sort."),
+                optional(
+                    "predicates",
+                    Shape.ListOf(
+                        Shape.Fields(
+                            optional("key_path", Shape.keyPath(computed = false), "Where to find the sort key in each element; the element itself if absent.", computed = false),
+                            required("order", order, "The direction.", computed = false),
+                        ),
+                        computed = false,
+                    ),
+                    "What to sort by, most significant first.",
+                    computed = false,
+                ),
+            ),
+        ),
+    ) { spec ->
         val array = list(spec, "array")
-        if (!spec.has("predicates")) return@Keyword array
+        if (!spec.has("predicates")) return@keyword array
         val predicates = field(spec, "predicates") { predicates ->
             val list = predicates as? List<*> ?: fail("Expected a list but got ${predicates.describe()}")
             list.mapIndexed { i, predicate ->
                 try {
-                    val path = predicate.field("key_path") as? List<*>
+                    val path = if (predicate.has("key_path")) field(predicate, "key_path") { it as? List<*> ?: fail { "Expected a key path but got ${it.describe()}" } } else null
                     path to field(predicate, "order") { order(it) }
                 } catch (e: ComputeException) {
                     throw e.within(i)
@@ -163,18 +305,26 @@ public object Keywords {
         val keys = array.map { element -> predicates.map { (path, _) -> element.keyAt(path) } }
         array.indices.sortedWith { i, j ->
             for (p in predicates.indices) {
-                val order = inOrder(keys[i][p], keys[j][p], predicates[p].second) ?: continue
-                return@sortedWith order
+                val order = inOrder(keys[i][p], keys[j][p], predicates[p].second)
+                if (order != 0) return@sortedWith order
             }
             0
         }.map { array[it] }
     }
 
     /** `array_zip`: the arrays in `together` interleaved, grouped one element of each per group unless `flattened`. */
-    public val arrayZip: Keyword = Keyword { spec ->
+    public val arrayZip: Keyword = keyword(
+        Signature(
+            "The lists in `together` interleaved, one element of each per group, up to the shortest list.",
+            Shape.Fields(
+                required("together", Shape.ListOf(Shape.ListOf(Shape.Anything)), "The lists to interleave."),
+                optional("flattened", Shape.Bool, "Return one flat list instead of groups."),
+            ),
+        ),
+    ) { spec ->
         val arrays = list(spec, "together") { list(it) }
         val flattened = bool(spec, "flattened", false)
-        if (arrays.isEmpty()) return@Keyword emptyList<Any?>()
+        if (arrays.isEmpty()) return@keyword emptyList<Any?>()
         val rounds = arrays.minOf { it.size }
         val zipped = (0 until rounds).flatMap { i -> arrays.map { it[i] } }
         if (flattened) zipped else zipped.grouped(listOf(arrays.size), Overflow.Patterned)
@@ -184,7 +334,38 @@ public object Keywords {
      * `array_group`: either `into` groups of the given `counts` (applied once, repeated as a pattern, or with the
      * rest in one last group, per `overflow`), or `by` a computed value, with groups ordered by that value.
      */
-    public val arrayGroup: Keyword = Keyword { spec ->
+    public val arrayGroup: Keyword = keyword(
+        Signature(
+            "The elements of `array` in groups, either `into` groups of given sizes or `by` a computed value.",
+            Shape.OneOf(
+                Shape.Fields(
+                    required("array", Shape.ListOf(Shape.Anything), "The elements to group."),
+                    required(
+                        "into",
+                        Shape.Fields(
+                            required("counts", Shape.ListOf(Shape.Integer), "The sizes of the groups."),
+                            optional("overflow", Shape.Choice(listOf("trimmed", "patterned", "grouped")), "What to do with elements left after the counts: drop them, repeat the counts, or put them in one more group."),
+                            optional("remainder", Shape.Choice(listOf("trimmed")), "What to do with a last group too small for its count: drop it."),
+                        ),
+                        "Groups of given sizes.",
+                        computed = false,
+                    ),
+                ),
+                Shape.Fields(
+                    required("array", Shape.ListOf(Shape.Anything), "The elements to group."),
+                    required(
+                        "by",
+                        Shape.Fields(
+                            required("value", Shape.Anything, "Computed for each element; elements with equal values share a group."),
+                            optional("order", order, "The order of the groups by value; ascending if absent."),
+                        ),
+                        "Groups of elements with equal values.",
+                        computed = false,
+                    ),
+                ),
+            ),
+        ),
+    ) { spec ->
         if (spec.has("into") == spec.has("by")) fail("Expected exactly one of into or by")
         val array = list(spec, "array")
         if (spec.has("into")) field(spec, "into") { into ->
@@ -193,25 +374,37 @@ public object Keywords {
             if (into.has("remainder") && string(into, "remainder") != "trimmed") fail("Unsupported remainder")
             array.grouped(counts, overflow)
         } else field(spec, "by") { by ->
-            val groups = mutableListOf<Pair<Any?, MutableList<Any?>>>()
+            // Grouped by a hash of each value, so that many groups stay cheap.
+            val groups = LinkedHashMap<Any?, Pair<Any?, MutableList<Any?>>>()
             for (i in array.indices) {
                 val index = try { with(element = array[i]).value(by, "value") } catch (e: ComputeException) { throw e.within(i) }
-                val group = groups.firstOrNull { jsonEquals(it.first, index) }
-                if (group != null) group.second += array[i] else groups += index to mutableListOf(array[i])
+                groups.getOrPut(index.jsonKey()) { index to mutableListOf() }.second += array[i]
             }
             val descending = if (by.has("order")) field(by, "order") { order(string(it)) } else false
-            groups.sortedWith { a, b -> inOrder(a.first, b.first, descending) ?: 0 }.map { it.second }
+            groups.values.sortedWith { a, b -> inOrder(a.first, b.first, descending) }.map { it.second }
         }
     }
 
     /** `number`: the `abs`, `ceil` or `floor` of a number. Integers stay integers. */
-    public val number: Keyword = Keyword { spec ->
+    public val number: Keyword = keyword(
+        Signature(
+            "The `abs`, `ceil` or `floor` of a number. Integers stay integers.",
+            Shape.Fields(
+                required(
+                    "from",
+                    Shape.OneOf(listOf("abs", "ceil", "floor").map { op -> Shape.Fields(required(op, Shape.Number, "The number.")) }),
+                    "The operation and its number.",
+                    computed = false,
+                ),
+            ),
+        ),
+    ) { spec ->
         field(spec, "from") { from ->
-            fun num(key: String): Number = field(from, key) { value(it) as? Number ?: fail("Expected a number but got ${it.describe()}") }
+            fun num(key: String): Number = field(from, key) { value(it).let { n -> n as? Number ?: fail { "Expected a number but got ${n.describe()}" } } }
             when {
                 from.has("abs") -> when (val n = num("abs")) {
-                    is Int -> kotlin.math.abs(n)
-                    is Long -> kotlin.math.abs(n)
+                    is Int -> if (n == Int.MIN_VALUE) -(n.toLong()) else kotlin.math.abs(n)
+                    is Long -> if (n == Long.MIN_VALUE) -(n.toDouble()) else kotlin.math.abs(n)
                     else -> kotlin.math.abs(n.toDouble())
                 }
                 from.has("ceil") -> num("ceil").let { if (it.isIntegral()) it else kotlin.math.ceil(it.toDouble()) }
@@ -222,23 +415,39 @@ public object Keywords {
     }
 
     /** `date`: a date `since` the Unix `epoch` (seconds), or `from` an `iso` 8601 string. */
-    public val date: Keyword = Keyword { spec ->
-        if (spec.has("since") && map(spec, "since").has("epoch")) {
-            return@Keyword field(spec, "since") { Instant.fromEpochSeconds(0).plusSeconds(double(it, "epoch")) }
-        }
-        if (spec.has("from") && map(spec, "from").has("iso")) {
-            return@Keyword field(spec, "from") { from ->
-                field(from, "iso") { iso ->
-                    val text = string(iso)
-                    runCatching { Instant.parse(text) }.getOrElse { fail("Not an ISO 8601 date: ${text.describe()}") }
-                }
+    public val date: Keyword = keyword(
+        Signature(
+            "A date, from seconds `since` the Unix epoch or `from` an ISO 8601 string.",
+            Shape.OneOf(
+                Shape.Fields(required("since", Shape.Fields(required("epoch", Shape.Number, "Seconds since 1970-01-01.")), "Seconds since the Unix epoch.")),
+                Shape.Fields(required("from", Shape.Fields(required("iso", Shape.Text, "An ISO 8601 date, such as 2024-01-01T00:00:00Z.")), "An ISO 8601 string.")),
+            ),
+        ),
+    ) { spec ->
+        when {
+            spec.has("since") -> field(spec, "since") { since ->
+                val epoch = double(map(since), "epoch")
+                if (!epoch.isFinite()) fail { "Expected a finite number of seconds but got $epoch" }
+                epochPlusSeconds(epoch)
             }
+            spec.has("from") -> field(spec, "from") { from ->
+                val iso = string(map(from), "iso")
+                runCatching { Instant.parse(iso) }.getOrElse { fail { "Not an ISO 8601 date: ${iso.describe()}" } }
+            }
+            else -> fail("Expected since.epoch (seconds since 1970) or from.iso (an ISO 8601 string)")
         }
-        fail("Expected since.epoch (seconds since 1970) or from.iso (an ISO 8601 string)")
     }
 
     /** `seconds`: the number of seconds `from` one date `to` another. */
-    public val seconds: Keyword = Keyword { spec ->
+    public val seconds: Keyword = keyword(
+        Signature(
+            "The number of seconds `from` one date `to` another.",
+            Shape.Fields(
+                required("from", Shape.Date, "The earlier date."),
+                required("to", Shape.Date, "The later date."),
+            ),
+        ),
+    ) { spec ->
         val from = instant(spec, "from")
         val to = instant(spec, "to")
         to.secondsSinceEpoch() - from.secondsSinceEpoch()
@@ -295,6 +504,9 @@ private fun Context.copying(copies: Any?, into: Any?): Any? {
     return dst
 }
 
+/** How far past the end of a list a key path may index; padding further would only waste memory. */
+internal const val MAX_PADDING: Int = 10_000
+
 /** The containers one `copying` created, which it may therefore mutate. Few enough to search by identity. */
 private class Owned {
     private val containers = ArrayList<Any>(4)
@@ -340,14 +552,20 @@ private class Owned {
                 map
             }
             is List<*> -> {
-                if (key !is Number) return value as? List<*> ?: fail("Cannot set ${target.describe()} to ${value.describe()}")
-                val index = key.toIntOrNull()?.takeIf { it >= 0 } ?: fail("Bad index $key")
+                if (key !is Number) {
+                    // A string key on a list replaces the whole list, but only at the end of the path.
+                    if (i < path.size - 1) fail { "Cannot read $key of ${target.describe()}" }
+                    return value as? List<*> ?: fail { "Cannot set ${target.describe()} to ${value.describe()}" }
+                }
+                val index = key.toIntOrNull()?.takeIf { it >= 0 } ?: fail { "Bad index $key" }
+                if (index > target.size + MAX_PADDING) fail { "Index $index is more than $MAX_PADDING past the end of ${target.describe()}" }
                 val list = list(target)
                 while (list.size <= index) list += null
                 list[index] = descending(list[index], path, i + 1, value)
                 list
             }
-            else -> fail("Path indexing into JSON leaf ${target.describe()} must be empty - got: $path")
+            else -> if (target.jsonCount() == 0) descending(target, path, i, value)
+                else fail { "Cannot set ${path.drop(i)} inside ${target.describe()}" }
         }
     }
 
@@ -358,17 +576,13 @@ private class Owned {
     }
 }
 
-private fun Any?.orderable(): Any? = if (this is Instant) (this.secondsSinceEpoch() - referenceDate.secondsSinceEpoch()) else this
+/** A sort key: the value at [path], or [Missing] when there is none. */
+private fun Any?.keyAt(path: List<*>?): Any? = if (path == null) this else try { at(path) } catch (e: ComputeException) { Missing }
 
-/** A sort key: the value at [path], or [NoKey] when there is none, so that the next predicate decides. */
-private fun Any?.keyAt(path: List<*>?): Any? = if (path == null) this else try { at(path) } catch (e: ComputeException) { NoKey }
-
-private object NoKey
-
-/** Orders two sort keys: equal or incomparable keys give null, so that the next predicate decides. */
-private fun inOrder(a: Any?, b: Any?, descending: Boolean): Int? {
-    if (a === NoKey || b === NoKey || jsonEquals(a, b)) return null
-    val order = compareJson(a.orderable(), b.orderable()) ?: return null
+/** Orders two sort keys by [totalOrder]; missing keys go last in either direction. */
+private fun inOrder(a: Any?, b: Any?, descending: Boolean): Int {
+    if (a === Missing || b === Missing) return totalOrder(a, b)
+    val order = totalOrder(a, b)
     return if (descending) -order else order
 }
 
