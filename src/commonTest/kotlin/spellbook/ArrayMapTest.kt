@@ -132,4 +132,15 @@ class ArrayMapTest {
         ))
         assertJson((1..3).map { mapOf("l" to it, "r" to it, "x" to 5) }, compute(value))
     }
+
+    @Test
+    fun `index to puts each result's index in it, and leaves results that aren't maps alone`() {
+        val value = returns("array_map", mapOf(
+            "over" to listOf("a", "b", 3),
+            "copy" to listOf(mapOf("value" to item(listOf()), "to" to listOf("v"))),
+            "index_to" to "at",
+        ))
+        assertJson(listOf(mapOf("v" to "a", "at" to 0), mapOf("v" to "b", "at" to 1), mapOf("v" to 3, "at" to 2)), compute(value))
+        assertJson(listOf(1, 2), compute(returns("array_map", mapOf("over" to listOf(1, 2), "index_to" to "at"))))
+    }
 }

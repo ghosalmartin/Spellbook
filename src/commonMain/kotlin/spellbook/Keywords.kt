@@ -352,11 +352,13 @@ public object Keywords {
                 optional("copy", Shape.ListOf(copyShape), "The values to copy, read from each element, and where to."),
                 optional("into_self", Shape.Bool, "Copy into each element rather than into a new map."),
                 optional("flattened", Shape.Bool, "Flatten list results into one list."),
+                optional("index_to", Shape.Text, "A key to put each element's index at, from 0, in each result that is a map, as when an element must say where it is."),
             ),
         ),
     ) { spec ->
         var array = list(spec, "over")
         val intoSelf = bool(spec, "into_self", false)
+        val indexTo = if (spec.has("index_to")) string(spec, "index_to") else null
         if (spec.has("copy")) {
             // What doesn't depend on the element (the list of copies, and key paths written out in full) is read
             // once, rather than once per element.
@@ -376,6 +378,7 @@ public object Keywords {
             }
             if (waiting.failure(evaluation) != null) throw evaluation.unwind
         }
+        if (indexTo != null) array = array.mapIndexed { i, result -> if (result is Map<*, *>) result + (indexTo to i) else result }
         if (bool(spec, "flattened", false)) array.flatMap { it as? List<*> ?: listOf(it) } else array
     }
 

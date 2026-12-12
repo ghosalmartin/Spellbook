@@ -327,6 +327,17 @@
                       "$ref": "#/$defs/expression"
                     }
                   ]
+                },
+                "index_to": {
+                  "description": "A key to put each element's index at, from 0, in each result that is a map, as when an element must say where it is.",
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "$ref": "#/$defs/expression"
+                    }
+                  ]
                 }
               },
               "required": ["over"],

@@ -92,6 +92,7 @@ Each element of `over` with `copy` applied as `map` does, into the element or a 
 | `copy[].to` | key path | yes | yes | Where to put it; an empty path replaces the whole value. |
 | `into_self` | boolean | no | yes | Copy into each element rather than into a new map. |
 | `flattened` | boolean | no | yes | Flatten list results into one list. |
+| `index_to` | string | no | yes | A key to put each element's index at, from 0, in each result that is a map, as when an element must say where it is. |
 
 ### `array_slice`
 
