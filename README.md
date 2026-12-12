@@ -339,6 +339,7 @@ A `Source` is anything that streams the value at a route; the line above adapts 
 
 - `./gradlew test` checks every screen against a plain-Kotlin oracle through hundreds of random changes, one at a time and in storms, and checks that no screen ever shows a mix of values from before and after a change.
 - `./gradlew run --args="stress 5000"` measures cold start, latency, storms and subscriptions.
+- `./gradlew :ui:run` opens a desktop window: the home screen as the content computes it, controls for the data and for storms, live metrics, every shared stored value as it updates, and the stored expressions to edit live.
 - `./gradlew run --args="watch"` streams the screens and takes `set <route> <json>` from the keyboard; `dump <dir>` writes the data and content as JSON.
 
 ## Performance

@@ -9,3 +9,6 @@ rootProject.name = "playground"
 
 // Spellbook itself, built from this checkout.
 includeBuild("..")
+
+// A desktop window onto the playground: `./gradlew :ui:run`.
+include(":ui")
