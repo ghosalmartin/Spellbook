@@ -312,6 +312,14 @@ A `Source` is anything that streams the value at a route; the line above adapts 
 
 `Reactive.vocabulary` is the keywords with `from`, for `Schema.json(reactive.vocabulary)` and `Reference.markdown(reactive.vocabulary)`.
 
+## Playground
+
+[`playground/`](playground) is a fake streaming app on the whole stack: a catalogue of thousands of items, a user, config, and content that turns them into screens and analytics through a dozen chained expressions stored in an AnySubscripts store. It is a separate build, not part of CI, and needs AnySubscripts in the local Maven repository (`./gradlew publishToMavenLocal` in an AnySubscripts checkout).
+
+- `./gradlew test` checks every screen against a plain-Kotlin oracle through hundreds of random changes, one at a time and in storms.
+- `./gradlew run --args="stress 5000"` measures cold start, latency, storms and subscriptions.
+- `./gradlew run --args="watch"` streams the screens and takes `set <route> <json>` from the keyboard; `dump <dir>` writes the data and content as JSON.
+
 ## Performance
 
 | | JVM | macOS native, release |
