@@ -76,6 +76,34 @@
                     "onItemTap": {
                       "do": [
                         {
+                          "track": {
+                            "event": "tile_tap",
+                            "id": {
+                              "{returns}": {
+                                "item": [
+                                  "id"
+                                ]
+                              }
+                            },
+                            "title": {
+                              "{returns}": {
+                                "item": [
+                                  "title"
+                                ]
+                              }
+                            },
+                            "rail": {
+                              "{returns}": {
+                                "item": [
+                                  "context",
+                                  "rail"
+                                ]
+                              },
+                              "default": null
+                            }
+                          }
+                        },
+                        {
                           "set": "session.selected",
                           "to": {
                             "{returns}": {

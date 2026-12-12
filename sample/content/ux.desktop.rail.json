@@ -78,6 +78,44 @@
                               ]
                             },
                             "default": null
+                          },
+                          "context": {
+                            "{returns}": {
+                              "object": {
+                                "rail": {
+                                  "{returns}": {
+                                    "item": [
+                                      "title"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "itemAppearAfter": 500,
+                          "onItemAppear": {
+                            "do": [
+                              {
+                                "track": {
+                                  "event": "impression",
+                                  "id": {
+                                    "{returns}": {
+                                      "item": [
+                                        "id"
+                                      ]
+                                    }
+                                  },
+                                  "rail": {
+                                    "{returns}": {
+                                      "item": [
+                                        "context",
+                                        "rail"
+                                      ]
+                                    }
+                                  }
+                                }
+                              }
+                            ]
                           }
                         }
                       }

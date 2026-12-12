@@ -25,7 +25,7 @@ values: sizes, colours, gradients, corners, padding, insets, and `onTap`, an act
 |---|---|---|
 | `box` | `children` on top of each other | `contentAlign` |
 | `column`, `row` | `children` in a line | `spacing`, `arrange`, `align`, `scroll` |
-| `list` | `items`, lazily: as a LazyColumn, a LazyRow or a lazy grid | `direction`, `each`, `onItemTap`, `columns` or `minWidth`, `itemWidth`, `itemHeight`, `itemAspect`, `spacing`, `contentPadding` |
+| `list` | `items`, lazily: as a LazyColumn, a LazyRow or a lazy grid | `direction`, `each`, `onItemTap`, `onItemAppear`, `itemAppearAfter`, `context`, `columns` or `minWidth`, `itemWidth`, `itemHeight`, `itemAspect`, `spacing`, `contentPadding` |
 | `text` | `text`, or a list of parts joined, `{"percent": 0.5}` among them | `size`, `weight`, `color`, `maxLines`, `uppercase`, `spacing`, `textAlign` |
 | `spacer` | space | `size`, or `weight` |
 | `progress` | a bar | `value`, `color`, `track` |
@@ -33,7 +33,7 @@ values: sizes, colours, gradients, corners, padding, insets, and `onTap`, an act
 | `crossfade` | `child`, fading when `key` changes | |
 
 All of them take `width`, `height`, `fill`, `aspect`, `weight`, `align`, `margin`, `padding`, `background`,
-`gradient`, `corners`, `border`, `alpha`, `insets`, `onTap` and `inspect`.
+`gradient`, `corners`, `border`, `alpha`, `insets`, `onTap`, `onAppear`, `appearAfter` and `inspect`.
 
 ## What content says
 
@@ -62,6 +62,13 @@ All of them take `width`, `height`, `fill`, `aspect`, `weight`, `align`, `margin
   ```
   Routes and values are computed when it is tapped, with what was tapped as `item`; `push`, `back` and `tab` move
   between screens, kept in `session.tab`, `session.stack` and `session.screen`.
+- **Analytics are data.** A `track` step in an action sends an event, its properties computed like any value:
+  `{"track": {"event": "tile_tap", "id": {"{returns}": {"item": ["id"]}}}}`. Any primitive's `onAppear` is an action
+  performed once it has been drawn for `appearAfter` milliseconds, and a list's `onItemAppear` does the same for
+  each element as it scrolls into view, once, so a fast scroll reports nothing. A list's `context` is given to its
+  elements' actions, so an impression can say which rail it was in. Content here tracks screen views, impressions,
+  tile taps, Play, Unlock and the banner. The hooks hand the events to the app's `Analytics`; the sample's prints
+  them and keeps the latest at `analytics.events`, which debug builds show under the performance overlay.
 - **The theme is data.** `theme` holds the colours, a pair for each genre among them.
 
 ## Performance

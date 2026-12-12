@@ -185,6 +185,39 @@
                           "onTap": {
                             "do": [
                               {
+                                "track": {
+                                  "event": "play",
+                                  "id": {
+                                    "{returns}": {
+                                      "from": [
+                                        "derived",
+                                        "selected",
+                                        "id"
+                                      ]
+                                    }
+                                  },
+                                  "progress": {
+                                    "{returns}": {
+                                      "from": [
+                                        "user",
+                                        "history",
+                                        {
+                                          "{returns}": {
+                                            "from": [
+                                              "derived",
+                                              "selected",
+                                              "id"
+                                            ]
+                                          }
+                                        },
+                                        "progress"
+                                      ]
+                                    },
+                                    "default": 0
+                                  }
+                                }
+                              },
+                              {
                                 "set": {
                                   "{returns}": {
                                     "list": [
@@ -343,6 +376,29 @@
                           "style": "warning",
                           "onTap": {
                             "do": [
+                              {
+                                "track": {
+                                  "event": "unlock",
+                                  "id": {
+                                    "{returns}": {
+                                      "from": [
+                                        "derived",
+                                        "selected",
+                                        "id"
+                                      ]
+                                    }
+                                  },
+                                  "pack": {
+                                    "{returns}": {
+                                      "from": [
+                                        "derived",
+                                        "selected",
+                                        "entitlement"
+                                      ]
+                                    }
+                                  }
+                                }
+                              },
                               {
                                 "set": {
                                   "{returns}": {

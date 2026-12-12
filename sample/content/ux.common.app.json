@@ -48,11 +48,51 @@
                                           "child": {
                                             "{returns}": {
                                               "object": {
-                                                "type": {
+                                                "type": "box",
+                                                "fill": true,
+                                                "onAppear": {
+                                                  "do": [
+                                                    {
+                                                      "track": {
+                                                        "event": "screen",
+                                                        "name": {
+                                                          "{returns}": {
+                                                            "from": [
+                                                              "session",
+                                                              "screen"
+                                                            ]
+                                                          }
+                                                        },
+                                                        "selected": {
+                                                          "{returns}": {
+                                                            "from": [
+                                                              "session",
+                                                              "selected"
+                                                            ]
+                                                          },
+                                                          "default": null
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                },
+                                                "children": {
                                                   "{returns}": {
-                                                    "from": [
-                                                      "session",
-                                                      "screen"
+                                                    "list": [
+                                                      {
+                                                        "{returns}": {
+                                                          "object": {
+                                                            "type": {
+                                                              "{returns}": {
+                                                                "from": [
+                                                                  "session",
+                                                                  "screen"
+                                                                ]
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
                                                     ]
                                                   }
                                                 }

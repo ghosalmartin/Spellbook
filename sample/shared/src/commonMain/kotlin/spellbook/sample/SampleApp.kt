@@ -1,6 +1,16 @@
 package spellbook.sample
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
@@ -29,6 +39,7 @@ import spellbook.compose.SpellbookProvider
 import spellbook.compose.parseJson
 import spellbook.compose.rememberBack
 import spellbook.compose.route
+import spellbook.compose.valueAt
 import spellbook.sample.server.startFakeServer
 
 /**
@@ -44,6 +55,18 @@ object DebugPushes {
  * knows no screen, layout, colour or action. [debug] turns on the inspector, the performance overlay and pushes.
  * [back] is given the way to go back, for the platform to connect to its own back gesture, button or key.
  */
+/** The latest event tracked, and how many so far, in debug builds. */
+@Composable
+private fun LatestEvent() {
+    val analytics = valueAt("analytics") as? Map<*, *> ?: return
+    val latest = (analytics["events"] as? List<*>)?.firstOrNull() as? Map<*, *> ?: return
+    Text(
+        "#${analytics["count"]} ${latest["event"]} ${latest.filterKeys { it != "event" }.values.joinToString(" ")}",
+        color = Color(0xFFFFD27C), fontSize = 10.sp, fontFamily = FontFamily.Monospace, maxLines = 1,
+        modifier = Modifier.padding(horizontal = 6.dp).widthIn(max = 260.dp).background(Color(0xCC000000), RoundedCornerShape(6.dp)).padding(6.dp),
+    )
+}
+
 @Composable
 fun SampleApp(platform: String, debug: Boolean, back: @Composable (Back) -> Unit = {}) {
     MaterialTheme(colorScheme = darkColorScheme()) {
@@ -62,7 +85,12 @@ fun SampleApp(platform: String, debug: Boolean, back: @Composable (Back) -> Unit
                 SpellbookProvider(ready, platform, debug) {
                     back(rememberBack())
                     Render(mapOf("type" to "app"))
-                    if (debug) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopEnd) { PerformanceOverlay() }
+                    if (debug) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopEnd) {
+                        Column(horizontalAlignment = Alignment.End) {
+                            PerformanceOverlay()
+                            LatestEvent()
+                        }
+                    }
                 }
             }
         }

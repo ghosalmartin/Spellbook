@@ -16,6 +16,7 @@ import spellbook.reactive.Route
  * - `{"set": route, "to": value}` writes `value` at `route`, a dotted string or a list whose keys may be expressions.
  * - `{"push": "detail"}` puts a screen over the current one; `{"back": true}` goes back.
  * - `{"tab": "home"}` switches to a tab.
+ * - `{"track": {"event": "play", "id": …}}` sends an event to [Spellbook.analytics], every other value of it a property.
  *
  * Navigation is kept in the store: `session.tab`, `session.stack` of screens over it, and `session.screen`, the one
  * showing, for content to draw.
@@ -28,16 +29,27 @@ public suspend fun Spellbook.perform(action: Any?, element: Any? = null) {
         else -> return
     }.filterIsInstance<Map<*, *>>()
 
-    // Every write's route and value, computed together.
+    // Every write's route and value, and every tracked event, computed together: what the store held when it happened.
     val sets = steps.filter { "set" in it }
-    if (sets.isNotEmpty()) {
-        val expression = returns("list", sets.map { step ->
+    val tracks = steps.mapNotNull { it["track"] as? Map<*, *> }
+    if (sets.isNotEmpty() || tracks.isNotEmpty()) {
+        val writes = sets.map { step ->
             val target = step["set"]
             returns("list", listOf(returns("list", if (target is String) route(target) else target as? List<*> ?: emptyList<Any?>()), step["to"]))
-        })
+        }
+        // An event that fails to compute is dropped, never the action it belongs to.
+        val events = tracks.map { returns("object", it) + (Compute.DEFAULT to null) }
+        val expression = returns("list", listOf(returns("list", writes), returns("list", events)))
         val computed = reactive.stream(expression, element).first { it !is Computed.Loading }
-        val writes = (computed as? Computed.Value)?.value as? List<*> ?: return
-        for (write in writes) {
+        val result = (computed as? Computed.Value)?.value as? List<*> ?: return
+        val written = result[0] as? List<*>
+        val tracked = result[1] as? List<*>
+        for (event in tracked.orEmpty()) {
+            val properties = event as? Map<*, *> ?: continue
+            val name = properties["event"]?.toString() ?: continue
+            analytics.track(name, properties.filterKeys { it != "event" }.mapKeys { it.key.toString() })
+        }
+        for (write in written.orEmpty()) {
             val (target, value) = write as List<*>
             set((target as List<*>).map { it as Any }, value)
         }

@@ -23,18 +23,32 @@ import spellbook.reactive.Route
 
 /**
  * What the hooks need: [reactive] to compute with, the store's own values at a route, before anything is computed,
- * for the inspector, and a way to write to the store.
+ * for the inspector, a way to write to the store, and where tracked events go.
  */
 public class Spellbook(
     public val reactive: Reactive,
     private val stored: (Route) -> Flow<Any?>,
     private val write: suspend (Route, Any?) -> Unit,
+    /** Where the events that content tracks go. */
+    public val analytics: Analytics = Analytics.None,
 ) {
     /** Writes [value] at [route]; everything computed from it follows. */
     public suspend fun set(route: Route, value: Any?): Unit = write(route, value)
 
     /** What the store holds at [route], expressions uncomputed. */
     public fun stored(route: Route): Flow<Any?> = stored.invoke(route)
+}
+
+/**
+ * Where the events content tracks are sent: a `track` step in an action, performed on a tap or when a component
+ * appears. The app decides where they go; the hooks only hand them over, computed.
+ */
+public fun interface Analytics {
+    public fun track(event: String, properties: Map<String, Any?>)
+
+    public companion object {
+        public val None: Analytics = Analytics { _, _ -> }
+    }
 }
 
 /** A route written with dots, as `user.history.i0042.progress`; numeric parts are list indices. */

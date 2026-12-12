@@ -27,5 +27,9 @@ kotlin {
             implementation(compose.material3)
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
         }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+        }
     }
 }

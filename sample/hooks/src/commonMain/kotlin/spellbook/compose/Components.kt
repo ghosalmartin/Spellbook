@@ -31,10 +31,11 @@ import kotlin.time.TimeSource
 public class Target(public val route: Route?, public val value: Any?, public val element: Any? = null)
 
 /**
- * What the next primitive drawn takes on as its own: the [target] to inspect, from the component it is the outside of,
- * and the [action] to perform when tapped, with [element] as `item`, from the list it is an element of.
+ * What the next primitive drawn takes on as its own: the [target] to inspect, from the component it is the outside of;
+ * and from the list it is an element of, the [action] to perform when tapped and the one to perform when it [appear]s,
+ * [after] it has stayed drawn that many milliseconds, each with [element] as `item`.
  */
-internal class Pending(val target: Target?, val action: Any?, val element: Any?)
+internal class Pending(val target: Target?, val action: Any?, val element: Any?, val appear: Any? = null, val after: Long = 0)
 
 internal val LocalPending = compositionLocalOf<Pending?> { null }
 private val LocalDepth = compositionLocalOf { 0 }
@@ -127,7 +128,7 @@ private fun Expand(type: String, node: Map<*, *>) {
             }
             val pending = LocalPending.current
             val target = Target(inspect ?: template.route, node, if (inspect == null) node else null)
-            CompositionLocalProvider(LocalDepth provides depth + 1, LocalPending provides Pending(target, pending?.action, pending?.element)) {
+            CompositionLocalProvider(LocalDepth provides depth + 1, LocalPending provides Pending(target, pending?.action, pending?.element, pending?.appear, pending?.after ?: 0)) {
                 when (val c = computed) {
                     is Computed.Value -> Render(c.value)
                     is Computed.Failed -> Problem("\"$type\" failed: ${c.exception.message}")

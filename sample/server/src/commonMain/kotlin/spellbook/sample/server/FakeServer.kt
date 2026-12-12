@@ -4,8 +4,11 @@ import anysubscripts.Route
 import anysubscripts.Store
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import spellbook.compose.Analytics
 import spellbook.compose.Spellbook
 import spellbook.compose.parseJson
 import spellbook.compose.route
@@ -23,7 +26,34 @@ suspend fun startFakeServer(scope: CoroutineScope): Spellbook {
     for ((path, json) in content) store.set(Route(*route(path).toTypedArray()), parseJson(json))
     val source = Source { route -> flow { emitAll(store.stream(Route(*route.toTypedArray()))) } }
     val reactive = Reactive(source, expressionsAt = { it.firstOrNull() in setOf("derived", "ux") }, scope = scope)
-    return Spellbook(reactive, source::stream) { route, value -> store.set(Route(*route.toTypedArray()), value) }
+    return Spellbook(reactive, source::stream, write = { route, value -> store.set(Route(*route.toTypedArray()), value) }, analytics = FakeAnalytics(store, scope))
+}
+
+/**
+ * Where tracked events go, standing in for an analytics backend: printed, and kept in the store at `analytics.events`,
+ * the latest [keep] of them, newest first, with the count of all at `analytics.count`, for the inspector and the
+ * overlay to show.
+ */
+class FakeAnalytics(private val store: Store, private val scope: CoroutineScope, private val keep: Int = 50) : Analytics {
+    private val events = Channel<Map<String, Any?>>(Channel.UNLIMITED)
+    private val recent = ArrayDeque<Map<String, Any?>>()
+    private var count = 0
+
+    init {
+        scope.launch {
+            for (event in events) {
+                recent.addFirst(event)
+                while (recent.size > keep) recent.removeLast()
+                count++
+                store.set(Route("analytics"), mapOf("events" to recent.toList(), "count" to count))
+            }
+        }
+    }
+
+    override fun track(event: String, properties: Map<String, Any?>) {
+        println("analytics: $event $properties")
+        events.trySend(mapOf("event" to event) + properties)
+    }
 }
 
 /** What a backend would send: a catalogue, a user, config and the session, as plain values. Made up, the same every run. */

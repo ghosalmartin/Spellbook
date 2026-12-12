@@ -41,6 +41,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 /*
  * The primitives: everything the framework draws itself. They know how to lay out and paint, and nothing about any
@@ -70,7 +73,8 @@ import androidx.compose.ui.unit.sp
  * - `margin` outside and `padding` inside, a number or {horizontal, vertical, start, top, end, bottom};
  * - `background` or `gradient` {colors, direction: "vertical" or "horizontal"}, `corners`, `border` {width, color}, `alpha`;
  * - `insets`: "all", "top", "bottom" or "horizontal", to keep clear of system bars;
- * - `onTap`, an action, and `inspect`, a route for long presses in debug builds to show.
+ * - `onTap`, an action, and `inspect`, a route for long presses in debug builds to show;
+ * - `onAppear`, an action performed once when it is first drawn and has stayed drawn `appearAfter` milliseconds.
  */
 internal val primitives: Map<String, Renderer> = mapOf(
     "box" to { node ->
@@ -152,7 +156,9 @@ internal val primitives: Map<String, Renderer> = mapOf(
  * A long list, drawing only what is on screen: `items`, each a component, or data drawn as the component named by
  * `each`. `direction` is "column", "row" or "grid", with `columns` or a `minWidth` for each. `spacing` between them and
  * `contentPadding` around. `itemWidth`, `itemHeight` and `itemAspect` size each cell, for its component to fill. A tap
- * on one performs `onItemTap` with the element as `item`. Nested lists are flattened and nulls dropped, so a list can
+ * on one performs `onItemTap` with the element as `item`, and one scrolling into view performs `onItemAppear`, once
+ * it has stayed `itemAppearAfter` milliseconds, at most once for each element. With a `context`, the element is given
+ * it as `context`, so its actions can say which list it was in. Nested lists are flattened and nulls dropped, so a list can
  * be put together from parts.
  */
 @Composable
@@ -175,6 +181,9 @@ private fun LazyList(node: Map<*, *>) {
     val spacing = (node.number("spacing") ?: 0.0).dp
     val padding = padding(node["contentPadding"])
     val action = node["onItemTap"]
+    val appear = node["onItemAppear"]
+    val after = node.number("itemAppearAfter")?.toLong() ?: 0L
+    val context = node["context"]
 
     val cellWidth = node.number("itemWidth")
     val cellHeight = node.number("itemHeight")
@@ -183,7 +192,12 @@ private fun LazyList(node: Map<*, *>) {
 
     @Composable
     fun Item(index: Int, child: Any?) {
-        val pending = if (action != null) Pending(null, action, items[index]) else null
+        val pending = if (action != null || appear != null) {
+            val element = items[index].let { e ->
+                if (context == null) e else if (e is Map<*, *>) e + ("context" to context) else mapOf("value" to e, "context" to context)
+            }
+            Pending(null, action, element, appear, after)
+        } else null
         if (!sized) CompositionLocalProvider(LocalSlot provides Slot.None, LocalPending provides pending) { Render(child) }
         else {
             var cell: Modifier = Modifier
@@ -278,8 +292,26 @@ private fun Map<*, *>.modifier(): Modifier {
     }
     val action = node["onTap"] ?: pending?.action
     val element = if (node["onTap"] != null) node else pending?.element
+    val appear = node["onAppear"] ?: pending?.appear
+    if (appear != null) Appear(appear, if (node["onAppear"] != null) node else pending?.element, node.number("appearAfter")?.toLong() ?: pending?.after ?: 0L)
     m = m.then(Modifier.component(node, pending?.target, element, action))
     return m.padding(padding(node["padding"]))
+}
+
+/**
+ * Performs [action] once [after] milliseconds drawn: not if it goes before then, as on a fast scroll, and not again
+ * when it comes back, in a lazy list, which keeps what is saved here for each element.
+ */
+@Composable
+private fun Appear(action: Any, element: Any?, after: Long) {
+    val perform = rememberPerform()
+    var done by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (done) return@LaunchedEffect
+        if (after > 0) delay(after)
+        done = true
+        perform(action, element)
+    }
 }
 
 private fun Map<*, *>.number(key: String): Double? = (this[key] as? Number)?.toDouble()
