@@ -1,0 +1,99 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "box",
+      "margin": {
+        "horizontal": 16
+      },
+      "fill": "width",
+      "corners": 16,
+      "padding": 20,
+      "onTap": {
+        "{returns}": {
+          "item": [
+            "onTap"
+          ]
+        }
+      },
+      "gradient": {
+        "{returns}": {
+          "object": {
+            "colors": {
+              "{returns}": {
+                "list": [
+                  {
+                    "{returns}": {
+                      "from": [
+                        "theme",
+                        "bannerFrom"
+                      ]
+                    }
+                  },
+                  {
+                    "{returns}": {
+                      "from": [
+                        "theme",
+                        "bannerTo"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "direction": "horizontal"
+          }
+        }
+      },
+      "children": {
+        "{returns}": {
+          "list": [
+            {
+              "{returns}": {
+                "object": {
+                  "type": "column",
+                  "children": {
+                    "{returns}": {
+                      "list": [
+                        {
+                          "{returns}": {
+                            "object": {
+                              "type": "text",
+                              "text": {
+                                "{returns}": {
+                                  "item": [
+                                    "title"
+                                  ]
+                                }
+                              },
+                              "size": 22,
+                              "weight": "bold"
+                            }
+                          }
+                        },
+                        {
+                          "{returns}": {
+                            "object": {
+                              "type": "text",
+                              "text": {
+                                "{returns}": {
+                                  "item": [
+                                    "subtitle"
+                                  ]
+                                }
+                              },
+                              "color": "#D9FFFFFF"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

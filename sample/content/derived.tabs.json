@@ -1,0 +1,105 @@
+{
+  "{returns}": {
+    "list": [
+      {
+        "{returns}": {
+          "object": {
+            "id": "home",
+            "label": "Home",
+            "glyph": "⌂",
+            "selected": {
+              "{returns}": {
+                "comparison": {
+                  "equal": {
+                    "first_operand": {
+                      "{returns}": {
+                        "from": [
+                          "session",
+                          "tab"
+                        ]
+                      }
+                    },
+                    "second_operand": "home"
+                  }
+                }
+              }
+            },
+            "onTap": {
+              "do": [
+                {
+                  "tab": "home"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "{returns}": {
+          "object": {
+            "id": "search",
+            "label": "Search",
+            "glyph": "⌕",
+            "selected": {
+              "{returns}": {
+                "comparison": {
+                  "equal": {
+                    "first_operand": {
+                      "{returns}": {
+                        "from": [
+                          "session",
+                          "tab"
+                        ]
+                      }
+                    },
+                    "second_operand": "search"
+                  }
+                }
+              }
+            },
+            "onTap": {
+              "do": [
+                {
+                  "tab": "search"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "{returns}": {
+          "object": {
+            "id": "profile",
+            "label": "You",
+            "glyph": "☺",
+            "selected": {
+              "{returns}": {
+                "comparison": {
+                  "equal": {
+                    "first_operand": {
+                      "{returns}": {
+                        "from": [
+                          "session",
+                          "tab"
+                        ]
+                      }
+                    },
+                    "second_operand": "profile"
+                  }
+                }
+              }
+            },
+            "onTap": {
+              "do": [
+                {
+                  "tab": "profile"
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+}

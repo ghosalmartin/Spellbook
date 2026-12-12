@@ -1,0 +1,175 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "column",
+      "width": 220,
+      "fill": "height",
+      "background": {
+        "{returns}": {
+          "from": [
+            "theme",
+            "panel"
+          ]
+        }
+      },
+      "padding": 16,
+      "spacing": 4,
+      "children": {
+        "{returns}": {
+          "list": [
+            {
+              "type": "text",
+              "text": "Spellbook",
+              "size": 20,
+              "weight": "bold",
+              "margin": {
+                "bottom": 20,
+                "start": 12,
+                "top": 8
+              }
+            },
+            {
+              "{returns}": {
+                "array_map": {
+                  "over": {
+                    "{returns}": {
+                      "item": [
+                        "items"
+                      ]
+                    }
+                  },
+                  "copy": [
+                    {
+                      "value": "row",
+                      "to": [
+                        "type"
+                      ]
+                    },
+                    {
+                      "value": "width",
+                      "to": [
+                        "fill"
+                      ]
+                    },
+                    {
+                      "value": "center",
+                      "to": [
+                        "align"
+                      ]
+                    },
+                    {
+                      "value": 12,
+                      "to": [
+                        "spacing"
+                      ]
+                    },
+                    {
+                      "value": 8,
+                      "to": [
+                        "corners"
+                      ]
+                    },
+                    {
+                      "value": {
+                        "horizontal": 12,
+                        "vertical": 10
+                      },
+                      "to": [
+                        "padding"
+                      ]
+                    },
+                    {
+                      "value": {
+                        "{returns}": {
+                          "item": [
+                            "onTap"
+                          ]
+                        }
+                      },
+                      "to": [
+                        "onTap"
+                      ]
+                    },
+                    {
+                      "value": {
+                        "{returns}": {
+                          "either": [
+                            {
+                              "condition": {
+                                "{returns}": {
+                                  "item": [
+                                    "selected"
+                                  ]
+                                }
+                              },
+                              "value": {
+                                "{returns}": {
+                                  "from": [
+                                    "theme",
+                                    "selected"
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "value": null
+                            }
+                          ]
+                        }
+                      },
+                      "to": [
+                        "background"
+                      ]
+                    },
+                    {
+                      "value": {
+                        "{returns}": {
+                          "list": [
+                            {
+                              "{returns}": {
+                                "object": {
+                                  "type": "text",
+                                  "text": {
+                                    "{returns}": {
+                                      "item": [
+                                        "glyph"
+                                      ]
+                                    }
+                                  },
+                                  "size": 18
+                                }
+                              }
+                            },
+                            {
+                              "{returns}": {
+                                "object": {
+                                  "type": "text",
+                                  "text": {
+                                    "{returns}": {
+                                      "item": [
+                                        "label"
+                                      ]
+                                    }
+                                  },
+                                  "size": 15,
+                                  "weight": "medium"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "to": [
+                        "children"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

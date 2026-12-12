@@ -1,0 +1,135 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "column",
+      "fill": true,
+      "background": {
+        "{returns}": {
+          "from": [
+            "theme",
+            "ink"
+          ]
+        }
+      },
+      "children": {
+        "{returns}": {
+          "list": [
+            {
+              "{returns}": {
+                "object": {
+                  "type": "box",
+                  "weight": 1,
+                  "fill": "width",
+                  "insets": "top",
+                  "children": {
+                    "{returns}": {
+                      "list": [
+                        {
+                          "{returns}": {
+                            "object": {
+                              "type": "box",
+                              "fill": true,
+                              "children": {
+                                "{returns}": {
+                                  "list": [
+                                    {
+                                      "{returns}": {
+                                        "object": {
+                                          "type": "crossfade",
+                                          "fill": true,
+                                          "key": {
+                                            "{returns}": {
+                                              "from": [
+                                                "session",
+                                                "screen"
+                                              ]
+                                            }
+                                          },
+                                          "child": {
+                                            "{returns}": {
+                                              "object": {
+                                                "type": {
+                                                  "{returns}": {
+                                                    "from": [
+                                                      "session",
+                                                      "screen"
+                                                    ]
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "{returns}": {
+                                        "either": [
+                                          {
+                                            "condition": {
+                                              "{returns}": {
+                                                "comparison": {
+                                                  "greater": {
+                                                    "first_operand": {
+                                                      "{returns}": {
+                                                        "count": {
+                                                          "of": {
+                                                            "{returns}": {
+                                                              "from": [
+                                                                "session",
+                                                                "stack"
+                                                              ]
+                                                            },
+                                                            "default": []
+                                                          }
+                                                        }
+                                                      }
+                                                    },
+                                                    "second_operand": 0
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "value": {
+                                              "type": "backButton"
+                                            }
+                                          },
+                                          {
+                                            "value": null
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "{returns}": {
+                "object": {
+                  "type": "tabs",
+                  "items": {
+                    "{returns}": {
+                      "from": [
+                        "derived",
+                        "tabs"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

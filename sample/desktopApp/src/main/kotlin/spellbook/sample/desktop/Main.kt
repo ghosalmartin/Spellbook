@@ -6,9 +6,9 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import spellbook.sample.SampleApp
 
-/** The app in a phone-sized window, with the inspector unless run with -Dspellbook.debug=false. */
+/** The app in a desktop window, laid out as content says desktops are, with the inspector unless run with -Dspellbook.debug=false. */
 fun main() = application {
-    Window(onCloseRequest = ::exitApplication, title = "Spellbook TV", state = rememberWindowState(width = 430.dp, height = 900.dp)) {
-        SampleApp(debug = System.getProperty("spellbook.debug") != "false")
+    Window(onCloseRequest = ::exitApplication, title = "Spellbook TV", state = rememberWindowState(width = 1200.dp, height = 800.dp)) {
+        SampleApp("desktop", debug = System.getProperty("spellbook.debug") != "false")
     }
 }

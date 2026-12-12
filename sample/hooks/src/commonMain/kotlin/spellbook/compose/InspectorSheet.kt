@@ -75,23 +75,27 @@ internal fun InspectorSheet(inspector: Inspector) {
                     Label("This component, as drawn")
                     Code(it.pretty().clipped())
                 }
-                if (route != null) Stored(route)
+                if (route != null) Stored(route, inspector.element)
             }
         }
     }
 }
 
 @Composable
-private fun Stored(route: List<Any>) {
+private fun Stored(route: List<Any>, element: Any?) {
     val spellbook = LocalSpellbook.current
     val scope = rememberCoroutineScope()
     val stored by produceState<Any?>(Unread, route) { spellbook.stored(route).collect { value = it } }
-    val computed = computed(reading(route))
+    // A template computes with its component as `item`; anything else is read as it is.
+    val computed by produceState<Computed?>(null, route, stored, element) {
+        if (stored === Unread) return@produceState
+        (if (element != null) spellbook.reactive.stream(stored, element) else spellbook.reactive.stream(reading(route))).collect { value = it }
+    }
     var editing by remember(route) { mutableStateOf<String?>(null) }
     var problem by remember(route) { mutableStateOf<String?>(null) }
     val expression = stored is Map<*, *> && Compute.RETURNS in (stored as Map<*, *>)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { Label(if (expression) "In the store at ${route.joinToString(".")}: an expression" else "In the store at ${route.joinToString(".")}") }
+        Box(Modifier.weight(1f)) { Label(if (element != null && expression) "The template at ${route.joinToString(".")}" else if (expression) "In the store at ${route.joinToString(".")}: an expression" else "In the store at ${route.joinToString(".")}") }
         if (stored !== Unread && editing == null) TextButton(onClick = { editing = stored.pretty() }) { Text("Edit") }
     }
     val text = editing
@@ -113,12 +117,12 @@ private fun Stored(route: List<Any>) {
         }
     }
     if (expression) {
-        Label("Computes to, live")
+        Label(if (element != null) "Computes to, for this component, live" else "Computes to, live")
         Code(
-            when (computed) {
-                is Computed.Value -> computed.value.pretty().clipped()
-                is Computed.Loading -> "loading: ${computed.exception.message}"
-                is Computed.Failed -> "failed: ${computed.exception.message}"
+            when (val c = computed) {
+                is Computed.Value -> c.value.pretty().clipped()
+                is Computed.Loading -> "loading: ${c.exception.message}"
+                is Computed.Failed -> "failed: ${c.exception.message}"
                 null -> "…"
             },
         )

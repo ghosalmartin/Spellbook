@@ -1,0 +1,70 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "column",
+      "spacing": 8,
+      "children": {
+        "{returns}": {
+          "list": [
+            {
+              "{returns}": {
+                "object": {
+                  "type": "text",
+                  "text": {
+                    "{returns}": {
+                      "item": [
+                        "title"
+                      ]
+                    }
+                  },
+                  "uppercase": true,
+                  "size": 11,
+                  "weight": "bold",
+                  "spacing": 1.5,
+                  "color": {
+                    "{returns}": {
+                      "from": [
+                        "theme",
+                        "dim"
+                      ]
+                    }
+                  },
+                  "margin": {
+                    "horizontal": 16
+                  }
+                }
+              }
+            },
+            {
+              "{returns}": {
+                "object": {
+                  "type": "list",
+                  "direction": "row",
+                  "spacing": 8,
+                  "items": {
+                    "{returns}": {
+                      "item": [
+                        "options"
+                      ]
+                    }
+                  },
+                  "each": "chip",
+                  "onItemTap": {
+                    "{returns}": {
+                      "item": [
+                        "onTap"
+                      ]
+                    }
+                  },
+                  "contentPadding": {
+                    "horizontal": 16
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

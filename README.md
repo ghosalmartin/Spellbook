@@ -351,15 +351,7 @@ A `Source` is anything that streams the value at a route; the line above adapts 
 
 ## Sample app
 
-[`sample/`](sample) is a streaming app for Android, iOS and desktop that is mostly data: every screen, the tab bar, every list and every action is JSON in [`sample/content`](sample/content), one file per route, and the code is a framework that draws whatever that content describes. See [its README](sample/README.md).
-
-Its `hooks` module is the client, Compose Multiplatform over `Reactive`:
-
-```kotlin
-RenderScreen("screens.home")                 // draws the components the screen computes
-val perform = rememberPerform()              // perform(node["onTap"], node): actions are data
-Modifier.component(node)                     // taps perform its action; long presses inspect it, in debug builds
-```
+[`sample/`](sample) is a streaming app for Android, iOS and desktop that is all content: every component, screen, layout, colour and action is JSON in [`sample/content`](sample/content), with a different UX for each platform, and the code is a cut-down framework of a few primitives that draws whatever content describes. See [its README](sample/README.md).
 
 Give `Reactive` a background scope, not the composition's, so expressions never compute on the main thread. Like the playground, it is a separate build, not part of CI.
 

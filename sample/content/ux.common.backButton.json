@@ -1,0 +1,22 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "text",
+      "text": "‹ Back",
+      "size": 16,
+      "weight": "medium",
+      "padding": 12,
+      "align": "topStart",
+      "background": "#990B0D12",
+      "corners": 20,
+      "margin": 8,
+      "onTap": {
+        "do": [
+          {
+            "back": true
+          }
+        ]
+      }
+    }
+  }
+}

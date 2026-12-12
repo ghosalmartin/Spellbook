@@ -1,0 +1,155 @@
+{
+  "ux.android.tabs": {
+    "{returns}": {
+      "object": {
+        "type": "row",
+        "fill": "width",
+        "background": {
+          "{returns}": {
+            "from": [
+              "theme",
+              "panel"
+            ]
+          }
+        },
+        "insets": "bottom",
+        "padding": {
+          "vertical": 10
+        },
+        "arrange": "spaceEvenly",
+        "children": {
+          "{returns}": {
+            "array_map": {
+              "over": {
+                "{returns}": {
+                  "item": [
+                    "items"
+                  ]
+                }
+              },
+              "copy": [
+                {
+                  "value": "column",
+                  "to": [
+                    "type"
+                  ]
+                },
+                {
+                  "value": "center",
+                  "to": [
+                    "align"
+                  ]
+                },
+                {
+                  "value": 4,
+                  "to": [
+                    "spacing"
+                  ]
+                },
+                {
+                  "value": {
+                    "{returns}": {
+                      "item": [
+                        "onTap"
+                      ]
+                    }
+                  },
+                  "to": [
+                    "onTap"
+                  ]
+                },
+                {
+                  "value": {
+                    "{returns}": {
+                      "list": [
+                        {
+                          "{returns}": {
+                            "object": {
+                              "type": "box",
+                              "width": 64,
+                              "height": 32,
+                              "corners": 16,
+                              "contentAlign": "center",
+                              "background": {
+                                "{returns}": {
+                                  "either": [
+                                    {
+                                      "condition": {
+                                        "{returns}": {
+                                          "item": [
+                                            "selected"
+                                          ]
+                                        }
+                                      },
+                                      "value": {
+                                        "{returns}": {
+                                          "from": [
+                                            "theme",
+                                            "selected"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "value": null
+                                    }
+                                  ]
+                                }
+                              },
+                              "children": {
+                                "{returns}": {
+                                  "list": [
+                                    {
+                                      "{returns}": {
+                                        "object": {
+                                          "type": "text",
+                                          "text": {
+                                            "{returns}": {
+                                              "item": [
+                                                "glyph"
+                                              ]
+                                            }
+                                          },
+                                          "size": 18
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "{returns}": {
+                            "object": {
+                              "type": "text",
+                              "text": {
+                                "{returns}": {
+                                  "item": [
+                                    "label"
+                                  ]
+                                }
+                              },
+                              "size": 12,
+                              "weight": "medium"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "to": [
+                    "children"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "ux.android.poster": null,
+  "ux.android.screen": null
+}

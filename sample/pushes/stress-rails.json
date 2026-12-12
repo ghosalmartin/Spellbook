@@ -1,0 +1,404 @@
+{
+  "ux.common.home": {
+    "{returns}": {
+      "object": {
+        "type": "screen",
+        "title": "Everything",
+        "children": {
+          "{returns}": {
+            "list": [
+              {
+                "{returns}": {
+                  "array_map": {
+                    "over": {
+                      "{returns}": {
+                        "array_group": {
+                          "array": {
+                            "{returns}": {
+                              "from": [
+                                "derived",
+                                "entitled"
+                              ]
+                            }
+                          },
+                          "by": {
+                            "value": {
+                              "{returns}": {
+                                "item": [
+                                  "genre"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "copy": [
+                      {
+                        "value": "rail",
+                        "to": [
+                          "type"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "{returns}": {
+                            "array_subscript": {
+                              "index": 0,
+                              "of": {
+                                "{returns}": {
+                                  "array_map": {
+                                    "over": {
+                                      "{returns}": {
+                                        "item": []
+                                      }
+                                    },
+                                    "copy": [
+                                      {
+                                        "value": {
+                                          "{returns}": {
+                                            "item": [
+                                              "genre"
+                                            ]
+                                          }
+                                        },
+                                        "to": []
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "to": [
+                          "title"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "{returns}": {
+                            "array_map": {
+                              "over": {
+                                "{returns}": {
+                                  "item": []
+                                }
+                              },
+                              "into_self": true,
+                              "copy": [
+                                {
+                                  "value": {
+                                    "{returns}": {
+                                      "from": [
+                                        "user",
+                                        "history",
+                                        {
+                                          "{returns}": {
+                                            "item": [
+                                              "id"
+                                            ]
+                                          }
+                                        },
+                                        "progress"
+                                      ]
+                                    },
+                                    "default": 0
+                                  },
+                                  "to": [
+                                    "progress"
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "to": [
+                          "items"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "do": [
+                            {
+                              "set": "session.selected",
+                              "to": {
+                                "{returns}": {
+                                  "item": [
+                                    "id"
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "push": "detail"
+                            }
+                          ]
+                        },
+                        "to": [
+                          "onItemTap"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "{returns}": {
+                  "array_map": {
+                    "over": {
+                      "{returns}": {
+                        "array_group": {
+                          "array": {
+                            "{returns}": {
+                              "from": [
+                                "derived",
+                                "entitled"
+                              ]
+                            }
+                          },
+                          "by": {
+                            "value": {
+                              "{returns}": {
+                                "item": [
+                                  "entitlement"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "copy": [
+                      {
+                        "value": "rail",
+                        "to": [
+                          "type"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "{returns}": {
+                            "array_subscript": {
+                              "index": 0,
+                              "of": {
+                                "{returns}": {
+                                  "array_map": {
+                                    "over": {
+                                      "{returns}": {
+                                        "item": []
+                                      }
+                                    },
+                                    "copy": [
+                                      {
+                                        "value": {
+                                          "{returns}": {
+                                            "item": [
+                                              "entitlement"
+                                            ]
+                                          }
+                                        },
+                                        "to": []
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "to": [
+                          "title"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "{returns}": {
+                            "array_map": {
+                              "over": {
+                                "{returns}": {
+                                  "item": []
+                                }
+                              },
+                              "into_self": true,
+                              "copy": [
+                                {
+                                  "value": {
+                                    "{returns}": {
+                                      "from": [
+                                        "user",
+                                        "history",
+                                        {
+                                          "{returns}": {
+                                            "item": [
+                                              "id"
+                                            ]
+                                          }
+                                        },
+                                        "progress"
+                                      ]
+                                    },
+                                    "default": 0
+                                  },
+                                  "to": [
+                                    "progress"
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "to": [
+                          "items"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "do": [
+                            {
+                              "set": "session.selected",
+                              "to": {
+                                "{returns}": {
+                                  "item": [
+                                    "id"
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "push": "detail"
+                            }
+                          ]
+                        },
+                        "to": [
+                          "onItemTap"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "{returns}": {
+                  "array_map": {
+                    "over": {
+                      "{returns}": {
+                        "from": [
+                          "derived",
+                          "rails"
+                        ]
+                      }
+                    },
+                    "copy": [
+                      {
+                        "value": "rail",
+                        "to": [
+                          "type"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "{returns}": {
+                            "item": [
+                              "title"
+                            ]
+                          }
+                        },
+                        "to": [
+                          "title"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "{returns}": {
+                            "array_map": {
+                              "over": {
+                                "{returns}": {
+                                  "item": [
+                                    "items"
+                                  ]
+                                }
+                              },
+                              "into_self": true,
+                              "copy": [
+                                {
+                                  "value": {
+                                    "{returns}": {
+                                      "from": [
+                                        "user",
+                                        "history",
+                                        {
+                                          "{returns}": {
+                                            "item": [
+                                              "id"
+                                            ]
+                                          }
+                                        },
+                                        "progress"
+                                      ]
+                                    },
+                                    "default": 0
+                                  },
+                                  "to": [
+                                    "progress"
+                                  ]
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "to": [
+                          "items"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "{returns}": {
+                            "list": [
+                              "derived",
+                              {
+                                "{returns}": {
+                                  "item": [
+                                    "id"
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "to": [
+                          "inspect"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "do": [
+                            {
+                              "set": "session.selected",
+                              "to": {
+                                "{returns}": {
+                                  "item": [
+                                    "id"
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "push": "detail"
+                            }
+                          ]
+                        },
+                        "to": [
+                          "onItemTap"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

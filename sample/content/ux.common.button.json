@@ -1,0 +1,242 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "column",
+      "margin": {
+        "horizontal": 16
+      },
+      "spacing": 8,
+      "children": {
+        "{returns}": {
+          "list": [
+            {
+              "{returns}": {
+                "object": {
+                  "type": "box",
+                  "fill": "width",
+                  "height": 48,
+                  "corners": 24,
+                  "contentAlign": "center",
+                  "onTap": {
+                    "{returns}": {
+                      "item": [
+                        "onTap"
+                      ]
+                    }
+                  },
+                  "background": {
+                    "{returns}": {
+                      "either": [
+                        {
+                          "condition": {
+                            "{returns}": {
+                              "comparison": {
+                                "equal": {
+                                  "first_operand": {
+                                    "{returns}": {
+                                      "item": [
+                                        "style"
+                                      ]
+                                    },
+                                    "default": ""
+                                  },
+                                  "second_operand": "warning"
+                                }
+                              }
+                            }
+                          },
+                          "value": {
+                            "{returns}": {
+                              "from": [
+                                "theme",
+                                "warning"
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "value": {
+                            "{returns}": {
+                              "from": [
+                                "theme",
+                                "accent"
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "children": {
+                    "{returns}": {
+                      "list": [
+                        {
+                          "{returns}": {
+                            "object": {
+                              "type": "text",
+                              "weight": "semibold",
+                              "color": {
+                                "{returns}": {
+                                  "from": [
+                                    "theme",
+                                    "onAccent"
+                                  ]
+                                }
+                              },
+                              "text": {
+                                "{returns}": {
+                                  "list": [
+                                    {
+                                      "{returns}": {
+                                        "item": [
+                                          "label"
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "{returns}": {
+                                        "either": [
+                                          {
+                                            "condition": {
+                                              "{returns}": {
+                                                "comparison": {
+                                                  "greater": {
+                                                    "first_operand": {
+                                                      "{returns}": {
+                                                        "item": [
+                                                          "progress"
+                                                        ]
+                                                      },
+                                                      "default": 0
+                                                    },
+                                                    "second_operand": 0
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "value": {
+                                              "{returns}": {
+                                                "list": [
+                                                  " · ",
+                                                  {
+                                                    "{returns}": {
+                                                      "object": {
+                                                        "percent": {
+                                                          "{returns}": {
+                                                            "item": [
+                                                              "progress"
+                                                            ]
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "condition": {
+                                              "{returns}": {
+                                                "exists": {
+                                                  "value": {
+                                                    "{returns}": {
+                                                      "item": [
+                                                        "detail"
+                                                      ]
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            },
+                                            "value": {
+                                              "{returns}": {
+                                                "list": [
+                                                  " · ",
+                                                  {
+                                                    "{returns}": {
+                                                      "item": [
+                                                        "detail"
+                                                      ]
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "value": ""
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "{returns}": {
+                "either": [
+                  {
+                    "condition": {
+                      "{returns}": {
+                        "comparison": {
+                          "greater": {
+                            "first_operand": {
+                              "{returns}": {
+                                "item": [
+                                  "progress"
+                                ]
+                              },
+                              "default": 0
+                            },
+                            "second_operand": 0
+                          }
+                        }
+                      }
+                    },
+                    "value": {
+                      "{returns}": {
+                        "object": {
+                          "type": "progress",
+                          "value": {
+                            "{returns}": {
+                              "item": [
+                                "progress"
+                              ]
+                            }
+                          },
+                          "height": 4,
+                          "fill": "width",
+                          "color": {
+                            "{returns}": {
+                              "from": [
+                                "theme",
+                                "accent"
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "value": null
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

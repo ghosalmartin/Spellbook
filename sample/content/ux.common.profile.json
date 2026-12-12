@@ -102,13 +102,11 @@
                           "value": "Go back to basic"
                         },
                         {
-                          "condition": true,
                           "value": "Go premium"
                         }
                       ]
                     }
                   },
-                  "style": "primary",
                   "onTap": {
                     "do": [
                       {
@@ -128,7 +126,6 @@
                                 "value": "basic"
                               },
                               {
-                                "condition": true,
                                 "value": "premium"
                               }
                             ]
@@ -152,7 +149,6 @@
                                 "value": null
                               },
                               {
-                                "condition": true,
                                 "value": true
                               }
                             ]
@@ -296,17 +292,21 @@
                   "onTap": {
                     "do": [
                       {
-                        "set": [
-                          "user",
-                          "entitlements",
-                          {
-                            "{returns}": {
-                              "item": [
-                                "label"
-                              ]
-                            }
+                        "set": {
+                          "{returns}": {
+                            "list": [
+                              "user",
+                              "entitlements",
+                              {
+                                "{returns}": {
+                                  "item": [
+                                    "label"
+                                  ]
+                                }
+                              }
+                            ]
                           }
-                        ],
+                        },
                         "to": {
                           "{returns}": {
                             "either": [
@@ -321,7 +321,6 @@
                                 "value": null
                               },
                               {
-                                "condition": true,
                                 "value": true
                               }
                             ]
@@ -392,18 +391,22 @@
                   "onTap": {
                     "do": [
                       {
-                        "set": [
-                          "user",
-                          "preferences",
-                          "genres",
-                          {
-                            "{returns}": {
-                              "item": [
-                                "label"
-                              ]
-                            }
+                        "set": {
+                          "{returns}": {
+                            "list": [
+                              "user",
+                              "preferences",
+                              "genres",
+                              {
+                                "{returns}": {
+                                  "item": [
+                                    "label"
+                                  ]
+                                }
+                              }
+                            ]
                           }
-                        ],
+                        },
                         "to": {
                           "{returns}": {
                             "either": [
@@ -418,7 +421,6 @@
                                 "value": null
                               },
                               {
-                                "condition": true,
                                 "value": 2
                               }
                             ]

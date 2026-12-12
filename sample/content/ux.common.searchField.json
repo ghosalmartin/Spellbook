@@ -1,0 +1,43 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "field",
+      "margin": {
+        "horizontal": 16
+      },
+      "fill": "width",
+      "padding": 14,
+      "corners": 12,
+      "background": {
+        "{returns}": {
+          "from": [
+            "theme",
+            "panel"
+          ]
+        }
+      },
+      "placeholder": {
+        "{returns}": {
+          "item": [
+            "placeholder"
+          ]
+        }
+      },
+      "text": {
+        "{returns}": {
+          "item": [
+            "text"
+          ]
+        },
+        "default": ""
+      },
+      "onChange": {
+        "{returns}": {
+          "item": [
+            "onChange"
+          ]
+        }
+      }
+    }
+  }
+}

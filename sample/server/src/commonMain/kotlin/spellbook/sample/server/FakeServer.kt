@@ -22,7 +22,7 @@ suspend fun startFakeServer(scope: CoroutineScope): Spellbook {
     for ((key, value) in FakeData.make()) store.set(Route(key), value)
     for ((path, json) in content) store.set(Route(*route(path).toTypedArray()), parseJson(json))
     val source = Source { route -> flow { emitAll(store.stream(Route(*route.toTypedArray()))) } }
-    val reactive = Reactive(source, expressionsAt = { it.firstOrNull() in setOf("derived", "screens") }, scope = scope)
+    val reactive = Reactive(source, expressionsAt = { it.firstOrNull() in setOf("derived", "ux") }, scope = scope)
     return Spellbook(reactive, source::stream) { route, value -> store.set(Route(*route.toTypedArray()), value) }
 }
 
@@ -77,7 +77,7 @@ object FakeData {
                 "packs" to packs,
                 "genres" to genres,
             ),
-            "session" to mapOf("tab" to "home", "stack" to emptyList<String>(), "query" to ""),
+            "session" to mapOf("tab" to "home", "screen" to "home", "stack" to emptyList<String>(), "query" to ""),
         )
     }
 }

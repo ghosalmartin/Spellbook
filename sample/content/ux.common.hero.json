@@ -1,0 +1,104 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "box",
+      "fill": "width",
+      "aspect": 1.7777777777777777,
+      "gradient": {
+        "{returns}": {
+          "object": {
+            "colors": {
+              "{returns}": {
+                "list": [
+                  {
+                    "{returns}": {
+                      "from": [
+                        "theme",
+                        "genres",
+                        {
+                          "{returns}": {
+                            "item": [
+                              "genre"
+                            ]
+                          },
+                          "default": "drama"
+                        },
+                        "top"
+                      ]
+                    },
+                    "default": "#333A48"
+                  },
+                  {
+                    "{returns}": {
+                      "from": [
+                        "theme",
+                        "ink"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "children": {
+        "{returns}": {
+          "list": [
+            {
+              "{returns}": {
+                "object": {
+                  "type": "column",
+                  "align": "bottomStart",
+                  "padding": 16,
+                  "children": {
+                    "{returns}": {
+                      "list": [
+                        {
+                          "{returns}": {
+                            "object": {
+                              "type": "text",
+                              "text": {
+                                "{returns}": {
+                                  "item": [
+                                    "genre"
+                                  ]
+                                },
+                                "default": ""
+                              },
+                              "uppercase": true,
+                              "size": 12,
+                              "spacing": 1.5,
+                              "color": "#B3FFFFFF"
+                            }
+                          }
+                        },
+                        {
+                          "{returns}": {
+                            "object": {
+                              "type": "text",
+                              "text": {
+                                "{returns}": {
+                                  "item": [
+                                    "title"
+                                  ]
+                                },
+                                "default": ""
+                              },
+                              "size": 30,
+                              "weight": "bold"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

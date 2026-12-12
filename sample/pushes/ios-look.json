@@ -1,0 +1,425 @@
+{
+  "ux.android.tabs": {
+    "{returns}": {
+      "object": {
+        "type": "column",
+        "fill": "width",
+        "background": "#F2101318",
+        "insets": "bottom",
+        "children": {
+          "{returns}": {
+            "list": [
+              {
+                "type": "box",
+                "fill": "width",
+                "height": 0.5,
+                "background": "#40FFFFFF"
+              },
+              {
+                "{returns}": {
+                  "object": {
+                    "type": "row",
+                    "fill": "width",
+                    "padding": {
+                      "top": 8,
+                      "bottom": 4
+                    },
+                    "arrange": "spaceEvenly",
+                    "children": {
+                      "{returns}": {
+                        "array_map": {
+                          "over": {
+                            "{returns}": {
+                              "item": [
+                                "items"
+                              ]
+                            }
+                          },
+                          "copy": [
+                            {
+                              "value": "column",
+                              "to": [
+                                "type"
+                              ]
+                            },
+                            {
+                              "value": "center",
+                              "to": [
+                                "align"
+                              ]
+                            },
+                            {
+                              "value": 2,
+                              "to": [
+                                "spacing"
+                              ]
+                            },
+                            {
+                              "value": {
+                                "{returns}": {
+                                  "item": [
+                                    "onTap"
+                                  ]
+                                }
+                              },
+                              "to": [
+                                "onTap"
+                              ]
+                            },
+                            {
+                              "value": {
+                                "{returns}": {
+                                  "list": [
+                                    {
+                                      "{returns}": {
+                                        "object": {
+                                          "type": "text",
+                                          "text": {
+                                            "{returns}": {
+                                              "item": [
+                                                "glyph"
+                                              ]
+                                            }
+                                          },
+                                          "size": 22,
+                                          "color": {
+                                            "{returns}": {
+                                              "either": [
+                                                {
+                                                  "condition": {
+                                                    "{returns}": {
+                                                      "item": [
+                                                        "selected"
+                                                      ]
+                                                    }
+                                                  },
+                                                  "value": {
+                                                    "{returns}": {
+                                                      "from": [
+                                                        "theme",
+                                                        "accent"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "value": {
+                                                    "{returns}": {
+                                                      "from": [
+                                                        "theme",
+                                                        "dim"
+                                                      ]
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "{returns}": {
+                                        "object": {
+                                          "type": "text",
+                                          "text": {
+                                            "{returns}": {
+                                              "item": [
+                                                "label"
+                                              ]
+                                            }
+                                          },
+                                          "size": 10,
+                                          "weight": "medium",
+                                          "color": {
+                                            "{returns}": {
+                                              "either": [
+                                                {
+                                                  "condition": {
+                                                    "{returns}": {
+                                                      "item": [
+                                                        "selected"
+                                                      ]
+                                                    }
+                                                  },
+                                                  "value": {
+                                                    "{returns}": {
+                                                      "from": [
+                                                        "theme",
+                                                        "accent"
+                                                      ]
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "value": {
+                                                    "{returns}": {
+                                                      "from": [
+                                                        "theme",
+                                                        "dim"
+                                                      ]
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              "to": [
+                                "children"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "ux.android.poster": {
+    "{returns}": {
+      "object": {
+        "type": "box",
+        "fill": true,
+        "corners": 14,
+        "padding": 10,
+        "gradient": {
+          "{returns}": {
+            "object": {
+              "colors": {
+                "{returns}": {
+                  "list": [
+                    {
+                      "{returns}": {
+                        "from": [
+                          "theme",
+                          "genres",
+                          {
+                            "{returns}": {
+                              "item": [
+                                "genre"
+                              ]
+                            },
+                            "default": "drama"
+                          },
+                          "top"
+                        ]
+                      },
+                      "default": "#333A48"
+                    },
+                    {
+                      "{returns}": {
+                        "from": [
+                          "theme",
+                          "genres",
+                          {
+                            "{returns}": {
+                              "item": [
+                                "genre"
+                              ]
+                            },
+                            "default": "drama"
+                          },
+                          "bottom"
+                        ]
+                      },
+                      "default": "#333A48"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "children": {
+          "{returns}": {
+            "list": [
+              {
+                "{returns}": {
+                  "object": {
+                    "type": "column",
+                    "fill": true,
+                    "children": {
+                      "{returns}": {
+                        "list": [
+                          {
+                            "type": "spacer",
+                            "weight": 1
+                          },
+                          {
+                            "{returns}": {
+                              "object": {
+                                "type": "text",
+                                "text": {
+                                  "{returns}": {
+                                    "item": [
+                                      "title"
+                                    ]
+                                  }
+                                },
+                                "weight": "semibold",
+                                "size": 15,
+                                "maxLines": 3
+                              }
+                            }
+                          },
+                          {
+                            "{returns}": {
+                              "object": {
+                                "type": "text",
+                                "text": {
+                                  "{returns}": {
+                                    "item": [
+                                      "genre"
+                                    ]
+                                  },
+                                  "default": ""
+                                },
+                                "size": 11,
+                                "color": "#B3FFFFFF"
+                              }
+                            }
+                          },
+                          {
+                            "{returns}": {
+                              "either": [
+                                {
+                                  "condition": {
+                                    "{returns}": {
+                                      "comparison": {
+                                        "greater": {
+                                          "first_operand": {
+                                            "{returns}": {
+                                              "item": [
+                                                "progress"
+                                              ]
+                                            },
+                                            "default": 0
+                                          },
+                                          "second_operand": 0
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "value": {
+                                    "{returns}": {
+                                      "object": {
+                                        "type": "progress",
+                                        "value": {
+                                          "{returns}": {
+                                            "item": [
+                                              "progress"
+                                            ]
+                                          }
+                                        },
+                                        "height": 4,
+                                        "fill": "width",
+                                        "margin": {
+                                          "top": 6
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                {
+                                  "value": null
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "ux.android.screen": {
+    "{returns}": {
+      "object": {
+        "type": "list",
+        "direction": "column",
+        "fill": true,
+        "spacing": 18,
+        "contentPadding": {
+          "bottom": 32
+        },
+        "items": {
+          "{returns}": {
+            "list": [
+              {
+                "{returns}": {
+                  "either": [
+                    {
+                      "condition": {
+                        "{returns}": {
+                          "exists": {
+                            "value": {
+                              "{returns}": {
+                                "item": [
+                                  "title"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "value": {
+                        "{returns}": {
+                          "object": {
+                            "type": "text",
+                            "text": {
+                              "{returns}": {
+                                "item": [
+                                  "title"
+                                ]
+                              }
+                            },
+                            "size": 34,
+                            "weight": "bold",
+                            "margin": {
+                              "start": 16,
+                              "end": 16,
+                              "top": 28
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "value": null
+                    }
+                  ]
+                }
+              },
+              {
+                "{returns}": {
+                  "item": [
+                    "children"
+                  ]
+                },
+                "default": []
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

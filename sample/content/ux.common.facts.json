@@ -1,0 +1,71 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "row",
+      "margin": {
+        "horizontal": 16
+      },
+      "spacing": 16,
+      "children": {
+        "{returns}": {
+          "array_map": {
+            "over": {
+              "{returns}": {
+                "item": [
+                  "items"
+                ]
+              }
+            },
+            "copy": [
+              {
+                "value": "text",
+                "to": [
+                  "type"
+                ]
+              },
+              {
+                "value": {
+                  "{returns}": {
+                    "list": [
+                      {
+                        "{returns}": {
+                          "item": [
+                            "value"
+                          ]
+                        }
+                      },
+                      " ",
+                      {
+                        "{returns}": {
+                          "item": [
+                            "label"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                "to": [
+                  "text"
+                ]
+              },
+              {
+                "value": {
+                  "{returns}": {
+                    "from": [
+                      "theme",
+                      "dim"
+                    ]
+                  }
+                },
+                "to": [
+                  "color"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

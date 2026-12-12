@@ -1,0 +1,101 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "box",
+      "corners": 8,
+      "padding": {
+        "horizontal": 14,
+        "vertical": 8
+      },
+      "background": {
+        "{returns}": {
+          "either": [
+            {
+              "condition": {
+                "{returns}": {
+                  "item": [
+                    "selected"
+                  ]
+                },
+                "default": false
+              },
+              "value": {
+                "{returns}": {
+                  "from": [
+                    "theme",
+                    "selected"
+                  ]
+                }
+              }
+            },
+            {
+              "value": null
+            }
+          ]
+        }
+      },
+      "border": {
+        "{returns}": {
+          "object": {
+            "width": 1,
+            "color": {
+              "{returns}": {
+                "either": [
+                  {
+                    "condition": {
+                      "{returns}": {
+                        "item": [
+                          "selected"
+                        ]
+                      },
+                      "default": false
+                    },
+                    "value": {
+                      "{returns}": {
+                        "from": [
+                          "theme",
+                          "accent"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "value": {
+                      "{returns}": {
+                        "from": [
+                          "theme",
+                          "line"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "children": {
+        "{returns}": {
+          "list": [
+            {
+              "{returns}": {
+                "object": {
+                  "type": "text",
+                  "text": {
+                    "{returns}": {
+                      "item": [
+                        "label"
+                      ]
+                    }
+                  },
+                  "size": 13
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

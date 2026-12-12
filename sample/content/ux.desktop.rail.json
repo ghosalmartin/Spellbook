@@ -1,0 +1,97 @@
+{
+  "{returns}": {
+    "either": [
+      {
+        "condition": {
+          "{returns}": {
+            "comparison": {
+              "greater": {
+                "first_operand": {
+                  "{returns}": {
+                    "count": {
+                      "of": {
+                        "{returns}": {
+                          "item": [
+                            "items"
+                          ]
+                        },
+                        "default": []
+                      }
+                    }
+                  }
+                },
+                "second_operand": 0
+              }
+            }
+          }
+        },
+        "value": {
+          "{returns}": {
+            "object": {
+              "type": "column",
+              "spacing": 8,
+              "children": {
+                "{returns}": {
+                  "list": [
+                    {
+                      "{returns}": {
+                        "object": {
+                          "type": "text",
+                          "text": {
+                            "{returns}": {
+                              "item": [
+                                "title"
+                              ]
+                            }
+                          },
+                          "size": 18,
+                          "weight": "semibold",
+                          "margin": {
+                            "horizontal": 16
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "{returns}": {
+                        "object": {
+                          "type": "list",
+                          "direction": "row",
+                          "items": {
+                            "{returns}": {
+                              "item": [
+                                "items"
+                              ]
+                            }
+                          },
+                          "each": "poster",
+                          "spacing": 10,
+                          "itemWidth": 260,
+                          "itemHeight": 146,
+                          "contentPadding": {
+                            "horizontal": 16
+                          },
+                          "onItemTap": {
+                            "{returns}": {
+                              "item": [
+                                "onItemTap"
+                              ]
+                            },
+                            "default": null
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      {
+        "value": null
+      }
+    ]
+  }
+}

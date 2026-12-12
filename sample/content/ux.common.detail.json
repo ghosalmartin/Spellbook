@@ -158,7 +158,6 @@
                                   "value": "Resume"
                                 },
                                 {
-                                  "condition": true,
                                   "value": "Play"
                                 }
                               ]
@@ -183,23 +182,26 @@
                             },
                             "default": 0
                           },
-                          "style": "primary",
                           "onTap": {
                             "do": [
                               {
-                                "set": [
-                                  "user",
-                                  "history",
-                                  {
-                                    "{returns}": {
-                                      "from": [
-                                        "derived",
-                                        "selected",
-                                        "id"
-                                      ]
-                                    }
+                                "set": {
+                                  "{returns}": {
+                                    "list": [
+                                      "user",
+                                      "history",
+                                      {
+                                        "{returns}": {
+                                          "from": [
+                                            "derived",
+                                            "selected",
+                                            "id"
+                                          ]
+                                        }
+                                      }
+                                    ]
                                   }
-                                ],
+                                },
                                 "to": {
                                   "{returns}": {
                                     "object": {
@@ -300,7 +302,6 @@
                                               "value": 0.75
                                             },
                                             {
-                                              "condition": true,
                                               "value": 1.0
                                             }
                                           ]
@@ -325,7 +326,6 @@
                     }
                   },
                   {
-                    "condition": true,
                     "value": {
                       "{returns}": {
                         "object": {
@@ -344,19 +344,23 @@
                           "onTap": {
                             "do": [
                               {
-                                "set": [
-                                  "user",
-                                  "entitlements",
-                                  {
-                                    "{returns}": {
-                                      "from": [
-                                        "derived",
-                                        "selected",
-                                        "entitlement"
-                                      ]
-                                    }
+                                "set": {
+                                  "{returns}": {
+                                    "list": [
+                                      "user",
+                                      "entitlements",
+                                      {
+                                        "{returns}": {
+                                          "from": [
+                                            "derived",
+                                            "selected",
+                                            "entitlement"
+                                          ]
+                                        }
+                                      }
+                                    ]
                                   }
-                                ],
+                                },
                                 "to": true
                               }
                             ]

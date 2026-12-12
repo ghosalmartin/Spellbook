@@ -1,0 +1,192 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "screen",
+      "title": "Tonight",
+      "children": {
+        "{returns}": {
+          "list": [
+            {
+              "{returns}": {
+                "either": [
+                  {
+                    "condition": {
+                      "{returns}": {
+                        "yes": {
+                          "if": [
+                            {
+                              "{returns}": {
+                                "from": [
+                                  "config",
+                                  "flags",
+                                  "upsell"
+                                ]
+                              }
+                            },
+                            {
+                              "{returns}": {
+                                "yes": {
+                                  "unless": [
+                                    {
+                                      "{returns}": {
+                                        "from": [
+                                          "derived",
+                                          "isPremium"
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "value": {
+                      "{returns}": {
+                        "object": {
+                          "type": "banner",
+                          "title": "Go premium",
+                          "subtitle": "Every film, every match, no ads",
+                          "onTap": {
+                            "do": [
+                              {
+                                "tab": "profile"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "value": null
+                  }
+                ]
+              }
+            },
+            {
+              "{returns}": {
+                "array_map": {
+                  "over": {
+                    "{returns}": {
+                      "from": [
+                        "derived",
+                        "rails"
+                      ]
+                    }
+                  },
+                  "copy": [
+                    {
+                      "value": "rail",
+                      "to": [
+                        "type"
+                      ]
+                    },
+                    {
+                      "value": {
+                        "{returns}": {
+                          "item": [
+                            "title"
+                          ]
+                        }
+                      },
+                      "to": [
+                        "title"
+                      ]
+                    },
+                    {
+                      "value": {
+                        "{returns}": {
+                          "array_map": {
+                            "over": {
+                              "{returns}": {
+                                "item": [
+                                  "items"
+                                ]
+                              }
+                            },
+                            "into_self": true,
+                            "copy": [
+                              {
+                                "value": {
+                                  "{returns}": {
+                                    "from": [
+                                      "user",
+                                      "history",
+                                      {
+                                        "{returns}": {
+                                          "item": [
+                                            "id"
+                                          ]
+                                        }
+                                      },
+                                      "progress"
+                                    ]
+                                  },
+                                  "default": 0
+                                },
+                                "to": [
+                                  "progress"
+                                ]
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "to": [
+                        "items"
+                      ]
+                    },
+                    {
+                      "value": {
+                        "{returns}": {
+                          "list": [
+                            "derived",
+                            {
+                              "{returns}": {
+                                "item": [
+                                  "id"
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "to": [
+                        "inspect"
+                      ]
+                    },
+                    {
+                      "value": {
+                        "do": [
+                          {
+                            "set": "session.selected",
+                            "to": {
+                              "{returns}": {
+                                "item": [
+                                  "id"
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "push": "detail"
+                          }
+                        ]
+                      },
+                      "to": [
+                        "onItemTap"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

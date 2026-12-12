@@ -1,25 +1,31 @@
 {
-  "screens.kids": {
+  "ux.common.kids": {
     "{returns}": {
       "object": {
-        "type": "screen",
-        "title": "For kids",
+        "type": "column",
+        "fill": true,
+        "spacing": 12,
         "children": {
           "{returns}": {
             "list": [
               {
-                "{returns}": {
-                  "object": {
-                    "type": "text",
-                    "text": "Everything here is for kids",
-                    "style": "dim"
-                  }
+                "type": "text",
+                "text": "For kids",
+                "size": 30,
+                "weight": "bold",
+                "margin": {
+                  "start": 16,
+                  "end": 16,
+                  "top": 28
                 }
               },
               {
                 "{returns}": {
                   "object": {
-                    "type": "grid",
+                    "type": "list",
+                    "direction": "grid",
+                    "weight": 1,
+                    "fill": "width",
                     "items": {
                       "{returns}": {
                         "array_map": {
@@ -59,6 +65,14 @@
                         }
                       }
                     },
+                    "each": "poster",
+                    "minWidth": 104,
+                    "itemAspect": 0.7,
+                    "spacing": 10,
+                    "contentPadding": {
+                      "horizontal": 16,
+                      "bottom": 24
+                    },
                     "onItemTap": {
                       "do": [
                         {
@@ -85,145 +99,142 @@
       }
     }
   },
-  "screens.shell": {
+  "derived.tabs": {
     "{returns}": {
-      "object": {
-        "type": "tabs",
-        "items": {
+      "list": [
+        {
           "{returns}": {
-            "list": [
-              {
+            "object": {
+              "id": "home",
+              "label": "Home",
+              "glyph": "⌂",
+              "selected": {
                 "{returns}": {
-                  "object": {
-                    "label": "Home",
-                    "glyph": "⌂",
-                    "selected": {
-                      "{returns}": {
-                        "comparison": {
-                          "equal": {
-                            "first_operand": {
-                              "{returns}": {
-                                "from": [
-                                  "session",
-                                  "tab"
-                                ]
-                              }
-                            },
-                            "second_operand": "home"
-                          }
+                  "comparison": {
+                    "equal": {
+                      "first_operand": {
+                        "{returns}": {
+                          "from": [
+                            "session",
+                            "tab"
+                          ]
                         }
-                      }
-                    },
-                    "onTap": {
-                      "do": [
-                        {
-                          "tab": "home"
-                        }
-                      ]
+                      },
+                      "second_operand": "home"
                     }
                   }
                 }
               },
-              {
-                "{returns}": {
-                  "object": {
-                    "label": "Kids",
-                    "glyph": "★",
-                    "selected": {
-                      "{returns}": {
-                        "comparison": {
-                          "equal": {
-                            "first_operand": {
-                              "{returns}": {
-                                "from": [
-                                  "session",
-                                  "tab"
-                                ]
-                              }
-                            },
-                            "second_operand": "kids"
-                          }
-                        }
-                      }
-                    },
-                    "onTap": {
-                      "do": [
-                        {
-                          "tab": "kids"
-                        }
-                      ]
-                    }
+              "onTap": {
+                "do": [
+                  {
+                    "tab": "home"
                   }
-                }
-              },
-              {
-                "{returns}": {
-                  "object": {
-                    "label": "Search",
-                    "glyph": "⌕",
-                    "selected": {
-                      "{returns}": {
-                        "comparison": {
-                          "equal": {
-                            "first_operand": {
-                              "{returns}": {
-                                "from": [
-                                  "session",
-                                  "tab"
-                                ]
-                              }
-                            },
-                            "second_operand": "search"
-                          }
-                        }
-                      }
-                    },
-                    "onTap": {
-                      "do": [
-                        {
-                          "tab": "search"
-                        }
-                      ]
-                    }
-                  }
-                }
-              },
-              {
-                "{returns}": {
-                  "object": {
-                    "label": "You",
-                    "glyph": "☺",
-                    "selected": {
-                      "{returns}": {
-                        "comparison": {
-                          "equal": {
-                            "first_operand": {
-                              "{returns}": {
-                                "from": [
-                                  "session",
-                                  "tab"
-                                ]
-                              }
-                            },
-                            "second_operand": "profile"
-                          }
-                        }
-                      }
-                    },
-                    "onTap": {
-                      "do": [
-                        {
-                          "tab": "profile"
-                        }
-                      ]
-                    }
-                  }
-                }
+                ]
               }
-            ]
+            }
+          }
+        },
+        {
+          "{returns}": {
+            "object": {
+              "id": "kids",
+              "label": "Kids",
+              "glyph": "★",
+              "selected": {
+                "{returns}": {
+                  "comparison": {
+                    "equal": {
+                      "first_operand": {
+                        "{returns}": {
+                          "from": [
+                            "session",
+                            "tab"
+                          ]
+                        }
+                      },
+                      "second_operand": "kids"
+                    }
+                  }
+                }
+              },
+              "onTap": {
+                "do": [
+                  {
+                    "tab": "kids"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "{returns}": {
+            "object": {
+              "id": "search",
+              "label": "Search",
+              "glyph": "⌕",
+              "selected": {
+                "{returns}": {
+                  "comparison": {
+                    "equal": {
+                      "first_operand": {
+                        "{returns}": {
+                          "from": [
+                            "session",
+                            "tab"
+                          ]
+                        }
+                      },
+                      "second_operand": "search"
+                    }
+                  }
+                }
+              },
+              "onTap": {
+                "do": [
+                  {
+                    "tab": "search"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "{returns}": {
+            "object": {
+              "id": "profile",
+              "label": "You",
+              "glyph": "☺",
+              "selected": {
+                "{returns}": {
+                  "comparison": {
+                    "equal": {
+                      "first_operand": {
+                        "{returns}": {
+                          "from": [
+                            "session",
+                            "tab"
+                          ]
+                        }
+                      },
+                      "second_operand": "profile"
+                    }
+                  }
+                }
+              },
+              "onTap": {
+                "do": [
+                  {
+                    "tab": "profile"
+                  }
+                ]
+              }
+            }
           }
         }
-      }
+      ]
     }
   }
 }

@@ -1,0 +1,166 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "box",
+      "fill": true,
+      "corners": 8,
+      "padding": 14,
+      "gradient": {
+        "{returns}": {
+          "object": {
+            "colors": {
+              "{returns}": {
+                "list": [
+                  {
+                    "{returns}": {
+                      "from": [
+                        "theme",
+                        "genres",
+                        {
+                          "{returns}": {
+                            "item": [
+                              "genre"
+                            ]
+                          },
+                          "default": "drama"
+                        },
+                        "top"
+                      ]
+                    },
+                    "default": "#333A48"
+                  },
+                  {
+                    "{returns}": {
+                      "from": [
+                        "theme",
+                        "genres",
+                        {
+                          "{returns}": {
+                            "item": [
+                              "genre"
+                            ]
+                          },
+                          "default": "drama"
+                        },
+                        "bottom"
+                      ]
+                    },
+                    "default": "#333A48"
+                  }
+                ]
+              }
+            },
+            "direction": "horizontal"
+          }
+        }
+      },
+      "children": {
+        "{returns}": {
+          "list": [
+            {
+              "{returns}": {
+                "object": {
+                  "type": "column",
+                  "fill": true,
+                  "children": {
+                    "{returns}": {
+                      "list": [
+                        {
+                          "{returns}": {
+                            "object": {
+                              "type": "text",
+                              "text": {
+                                "{returns}": {
+                                  "item": [
+                                    "genre"
+                                  ]
+                                },
+                                "default": ""
+                              },
+                              "uppercase": true,
+                              "size": 10,
+                              "spacing": 1.2,
+                              "color": "#BFFFFFFF"
+                            }
+                          }
+                        },
+                        {
+                          "type": "spacer",
+                          "weight": 1
+                        },
+                        {
+                          "{returns}": {
+                            "object": {
+                              "type": "text",
+                              "text": {
+                                "{returns}": {
+                                  "item": [
+                                    "title"
+                                  ]
+                                }
+                              },
+                              "weight": "bold",
+                              "size": 18,
+                              "maxLines": 2
+                            }
+                          }
+                        },
+                        {
+                          "{returns}": {
+                            "either": [
+                              {
+                                "condition": {
+                                  "{returns}": {
+                                    "comparison": {
+                                      "greater": {
+                                        "first_operand": {
+                                          "{returns}": {
+                                            "item": [
+                                              "progress"
+                                            ]
+                                          },
+                                          "default": 0
+                                        },
+                                        "second_operand": 0
+                                      }
+                                    }
+                                  }
+                                },
+                                "value": {
+                                  "{returns}": {
+                                    "object": {
+                                      "type": "progress",
+                                      "value": {
+                                        "{returns}": {
+                                          "item": [
+                                            "progress"
+                                          ]
+                                        }
+                                      },
+                                      "height": 3,
+                                      "fill": "width",
+                                      "margin": {
+                                        "top": 8
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "value": null
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

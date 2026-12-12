@@ -26,7 +26,6 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":hooks"))
-            implementation(project(":components"))
             implementation(project(":server"))
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             implementation(compose.runtime)

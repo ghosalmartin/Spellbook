@@ -1,5 +1,5 @@
 {
-  "screens.home": {
+  "ux.common.home": {
     "{returns}": {
       "object": {
         "type": "screen",
@@ -62,7 +62,6 @@
                       }
                     },
                     {
-                      "condition": true,
                       "value": null
                     }
                   ]
@@ -70,126 +69,119 @@
               },
               {
                 "{returns}": {
-                  "object": {
-                    "type": "stack",
-                    "children": {
+                  "array_map": {
+                    "over": {
                       "{returns}": {
-                        "array_map": {
-                          "over": {
-                            "{returns}": {
-                              "from": [
-                                "screens",
-                                "rails"
-                              ]
-                            }
-                          },
-                          "copy": [
-                            {
-                              "value": "rail",
-                              "to": [
-                                "type"
-                              ]
-                            },
-                            {
-                              "value": {
+                        "from": [
+                          "derived",
+                          "rails"
+                        ]
+                      }
+                    },
+                    "copy": [
+                      {
+                        "value": "rail",
+                        "to": [
+                          "type"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "{returns}": {
+                            "item": [
+                              "title"
+                            ]
+                          }
+                        },
+                        "to": [
+                          "title"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "{returns}": {
+                            "array_map": {
+                              "over": {
                                 "{returns}": {
                                   "item": [
-                                    "title"
+                                    "items"
                                   ]
                                 }
                               },
-                              "to": [
-                                "title"
-                              ]
-                            },
-                            {
-                              "value": {
-                                "{returns}": {
-                                  "array_map": {
-                                    "over": {
-                                      "{returns}": {
-                                        "item": [
-                                          "items"
-                                        ]
-                                      }
-                                    },
-                                    "into_self": true,
-                                    "copy": [
-                                      {
-                                        "value": {
+                              "into_self": true,
+                              "copy": [
+                                {
+                                  "value": {
+                                    "{returns}": {
+                                      "from": [
+                                        "user",
+                                        "history",
+                                        {
                                           "{returns}": {
-                                            "from": [
-                                              "user",
-                                              "history",
-                                              {
-                                                "{returns}": {
-                                                  "item": [
-                                                    "id"
-                                                  ]
-                                                }
-                                              },
-                                              "progress"
+                                            "item": [
+                                              "id"
                                             ]
-                                          },
-                                          "default": 0
+                                          }
                                         },
-                                        "to": [
-                                          "progress"
-                                        ]
-                                      }
-                                    ]
-                                  }
-                                }
-                              },
-                              "to": [
-                                "items"
-                              ]
-                            },
-                            {
-                              "value": {
-                                "{returns}": {
-                                  "list": [
-                                    "derived",
-                                    {
-                                      "{returns}": {
-                                        "item": [
-                                          "id"
-                                        ]
-                                      }
-                                    }
+                                        "progress"
+                                      ]
+                                    },
+                                    "default": 0
+                                  },
+                                  "to": [
+                                    "progress"
                                   ]
                                 }
-                              },
-                              "to": [
-                                "inspect"
-                              ]
-                            },
-                            {
-                              "value": {
-                                "do": [
-                                  {
-                                    "set": "session.selected",
-                                    "to": {
-                                      "{returns}": {
-                                        "item": [
-                                          "id"
-                                        ]
-                                      }
-                                    }
-                                  },
-                                  {
-                                    "push": "detail"
-                                  }
-                                ]
-                              },
-                              "to": [
-                                "onItemTap"
                               ]
                             }
+                          }
+                        },
+                        "to": [
+                          "items"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "{returns}": {
+                            "list": [
+                              "derived",
+                              {
+                                "{returns}": {
+                                  "item": [
+                                    "id"
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        "to": [
+                          "inspect"
+                        ]
+                      },
+                      {
+                        "value": {
+                          "do": [
+                            {
+                              "set": "session.selected",
+                              "to": {
+                                "{returns}": {
+                                  "item": [
+                                    "id"
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "push": "detail"
+                            }
                           ]
-                        }
+                        },
+                        "to": [
+                          "onItemTap"
+                        ]
                       }
-                    }
+                    ]
                   }
                 }
               }

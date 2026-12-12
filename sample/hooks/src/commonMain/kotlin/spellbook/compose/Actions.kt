@@ -14,8 +14,11 @@ import spellbook.reactive.Route
  * first, all against the same moment and with [element] as `item`: the component the action belongs to.
  *
  * - `{"set": route, "to": value}` writes `value` at `route`, a dotted string or a list whose keys may be expressions.
- * - `{"push": "detail"}` shows the screen at `screens.detail` over the current one; `{"back": true}` goes back.
- * - `{"tab": "home"}` switches to a tab's screen.
+ * - `{"push": "detail"}` puts a screen over the current one; `{"back": true}` goes back.
+ * - `{"tab": "home"}` switches to a tab.
+ *
+ * Navigation is kept in the store: `session.tab`, `session.stack` of screens over it, and `session.screen`, the one
+ * showing, for content to draw.
  */
 public suspend fun Spellbook.perform(action: Any?, element: Any? = null) {
     val steps = when (action) {
@@ -41,11 +44,19 @@ public suspend fun Spellbook.perform(action: Any?, element: Any? = null) {
     }
     for (step in steps) {
         when {
-            "push" in step -> set(STACK, stack() + step["push"].toString())
-            "back" in step -> set(STACK, stack().dropLast(1))
+            "push" in step -> {
+                set(STACK, stack() + step["push"].toString())
+                set(SCREEN, step["push"].toString())
+            }
+            "back" in step -> {
+                val stack = stack().dropLast(1)
+                set(STACK, stack)
+                set(SCREEN, stack.lastOrNull() ?: read(TAB)?.toString())
+            }
             "tab" in step -> {
                 set(TAB, step["tab"].toString())
                 set(STACK, emptyList<String>())
+                set(SCREEN, step["tab"].toString())
             }
         }
     }
@@ -53,9 +64,12 @@ public suspend fun Spellbook.perform(action: Any?, element: Any? = null) {
 
 private val STACK: Route = listOf("session", "stack")
 private val TAB: Route = listOf("session", "tab")
+private val SCREEN: Route = listOf("session", "screen")
 
-private suspend fun Spellbook.stack(): List<String> =
-    ((reactive.stream(reading(STACK)).first { it !is Computed.Loading } as? Computed.Value)?.value as? List<*>).orEmpty().map { it.toString() }
+private suspend fun Spellbook.read(route: Route): Any? =
+    (reactive.stream(reading(route)).first { it !is Computed.Loading } as? Computed.Value)?.value
+
+private suspend fun Spellbook.stack(): List<String> = (read(STACK) as? List<*>).orEmpty().map { it.toString() }
 
 private fun returns(keyword: String, spec: Any?) = mapOf(Compute.RETURNS to mapOf(keyword to spec))
 
@@ -65,12 +79,4 @@ public fun rememberPerform(): (action: Any?, element: Any?) -> Unit {
     val spellbook = LocalSpellbook.current
     val scope = rememberCoroutineScope()
     return remember(spellbook, scope) { { action, element -> scope.launch { spellbook.perform(action, element) } } }
-}
-
-/** The screen showing now: the top of `session.stack`, or else the tab in `session.tab`; and whether there is one to go back to. */
-@Composable
-public fun currentScreen(): Pair<String?, Boolean> {
-    val stack = (valueAt("session.stack") as? List<*>).orEmpty()
-    val tab = valueAt("session.tab")?.toString()
-    return (stack.lastOrNull()?.toString() ?: tab) to stack.isNotEmpty()
 }

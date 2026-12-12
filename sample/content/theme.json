@@ -1,0 +1,62 @@
+{
+  "ink": "#0B0D12",
+  "panel": "#151922",
+  "line": "#262B36",
+  "dim": "#8A93A6",
+  "accent": "#8AB4FF",
+  "onAccent": "#0B0D12",
+  "warning": "#FF7A59",
+  "selected": "#2A3550",
+  "bannerFrom": "#6D4AFF",
+  "bannerTo": "#FF7A59",
+  "genres": {
+    "drama": {
+      "top": "#9E4747",
+      "bottom": "#381616"
+    },
+    "comedy": {
+      "top": "#9E7247",
+      "bottom": "#382716"
+    },
+    "thriller": {
+      "top": "#9E9E47",
+      "bottom": "#383816"
+    },
+    "documentary": {
+      "top": "#729E47",
+      "bottom": "#273816"
+    },
+    "kids": {
+      "top": "#479E47",
+      "bottom": "#163816"
+    },
+    "sport": {
+      "top": "#479E72",
+      "bottom": "#163827"
+    },
+    "horror": {
+      "top": "#479E9E",
+      "bottom": "#163838"
+    },
+    "romance": {
+      "top": "#47729E",
+      "bottom": "#162738"
+    },
+    "scifi": {
+      "top": "#47479E",
+      "bottom": "#161638"
+    },
+    "crime": {
+      "top": "#72479E",
+      "bottom": "#271638"
+    },
+    "music": {
+      "top": "#9E479E",
+      "bottom": "#381638"
+    },
+    "history": {
+      "top": "#9E4772",
+      "bottom": "#381627"
+    }
+  }
+}

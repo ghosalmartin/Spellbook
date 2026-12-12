@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED) else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(receiver, filter)
             listening = true
         }
-        setContent { SampleApp(debug) }
+        setContent { SampleApp("android", debug) }
     }
 
     override fun onDestroy() {

@@ -1,0 +1,516 @@
+{
+  "ux.common.search": {
+    "{returns}": {
+      "object": {
+        "type": "column",
+        "fill": true,
+        "spacing": 12,
+        "children": {
+          "{returns}": {
+            "list": [
+              {
+                "type": "text",
+                "text": "Search",
+                "size": 30,
+                "weight": "bold",
+                "margin": {
+                  "start": 16,
+                  "end": 16,
+                  "top": 28
+                }
+              },
+              {
+                "{returns}": {
+                  "object": {
+                    "type": "searchField",
+                    "placeholder": "Titles you can watch",
+                    "text": {
+                      "{returns}": {
+                        "from": [
+                          "session",
+                          "query"
+                        ]
+                      },
+                      "default": ""
+                    },
+                    "onChange": {
+                      "do": [
+                        {
+                          "set": "session.query",
+                          "to": {
+                            "{returns}": {
+                              "item": []
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "{returns}": {
+                  "object": {
+                    "type": "text",
+                    "margin": {
+                      "horizontal": 16
+                    },
+                    "color": {
+                      "{returns}": {
+                        "from": [
+                          "theme",
+                          "dim"
+                        ]
+                      }
+                    },
+                    "text": {
+                      "{returns}": {
+                        "list": [
+                          {
+                            "{returns}": {
+                              "count": {
+                                "of": {
+                                  "{returns}": {
+                                    "array_filter": {
+                                      "array": {
+                                        "{returns}": {
+                                          "from": [
+                                            "derived",
+                                            "entitled"
+                                          ]
+                                        }
+                                      },
+                                      "predicate": {
+                                        "{returns}": {
+                                          "comparison": {
+                                            "containing": {
+                                              "first_operand": {
+                                                "{returns}": {
+                                                  "item": [
+                                                    "title"
+                                                  ]
+                                                }
+                                              },
+                                              "second_operand": {
+                                                "{returns}": {
+                                                  "from": [
+                                                    "session",
+                                                    "query"
+                                                  ]
+                                                },
+                                                "default": ""
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "{returns}": {
+                              "either": [
+                                {
+                                  "condition": {
+                                    "{returns}": {
+                                      "comparison": {
+                                        "equal": {
+                                          "first_operand": {
+                                            "{returns}": {
+                                              "from": [
+                                                "session",
+                                                "query"
+                                              ]
+                                            },
+                                            "default": ""
+                                          },
+                                          "second_operand": ""
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "value": " you can watch"
+                                },
+                                {
+                                  "value": " matches"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "{returns}": {
+                  "object": {
+                    "type": "list",
+                    "direction": "grid",
+                    "weight": 1,
+                    "fill": "width",
+                    "items": {
+                      "{returns}": {
+                        "array_map": {
+                          "over": {
+                            "{returns}": {
+                              "array_filter": {
+                                "array": {
+                                  "{returns}": {
+                                    "from": [
+                                      "derived",
+                                      "entitled"
+                                    ]
+                                  }
+                                },
+                                "predicate": {
+                                  "{returns}": {
+                                    "comparison": {
+                                      "containing": {
+                                        "first_operand": {
+                                          "{returns}": {
+                                            "item": [
+                                              "title"
+                                            ]
+                                          }
+                                        },
+                                        "second_operand": {
+                                          "{returns}": {
+                                            "from": [
+                                              "session",
+                                              "query"
+                                            ]
+                                          },
+                                          "default": ""
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "into_self": true,
+                          "copy": [
+                            {
+                              "value": {
+                                "{returns}": {
+                                  "from": [
+                                    "user",
+                                    "history",
+                                    {
+                                      "{returns}": {
+                                        "item": [
+                                          "id"
+                                        ]
+                                      }
+                                    },
+                                    "progress"
+                                  ]
+                                },
+                                "default": 0
+                              },
+                              "to": [
+                                "progress"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "each": "poster",
+                    "minWidth": 104,
+                    "itemAspect": 0.7,
+                    "spacing": 10,
+                    "contentPadding": {
+                      "horizontal": 16,
+                      "bottom": 24
+                    },
+                    "onItemTap": {
+                      "do": [
+                        {
+                          "set": "session.selected",
+                          "to": {
+                            "{returns}": {
+                              "item": [
+                                "id"
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "push": "detail"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "ux.desktop.search": {
+    "{returns}": {
+      "object": {
+        "type": "column",
+        "fill": true,
+        "spacing": 12,
+        "children": {
+          "{returns}": {
+            "list": [
+              {
+                "type": "text",
+                "text": "Search",
+                "size": 30,
+                "weight": "bold",
+                "margin": {
+                  "start": 16,
+                  "end": 16,
+                  "top": 28
+                }
+              },
+              {
+                "{returns}": {
+                  "object": {
+                    "type": "searchField",
+                    "placeholder": "Titles you can watch",
+                    "text": {
+                      "{returns}": {
+                        "from": [
+                          "session",
+                          "query"
+                        ]
+                      },
+                      "default": ""
+                    },
+                    "onChange": {
+                      "do": [
+                        {
+                          "set": "session.query",
+                          "to": {
+                            "{returns}": {
+                              "item": []
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "{returns}": {
+                  "object": {
+                    "type": "text",
+                    "margin": {
+                      "horizontal": 16
+                    },
+                    "color": {
+                      "{returns}": {
+                        "from": [
+                          "theme",
+                          "dim"
+                        ]
+                      }
+                    },
+                    "text": {
+                      "{returns}": {
+                        "list": [
+                          {
+                            "{returns}": {
+                              "count": {
+                                "of": {
+                                  "{returns}": {
+                                    "array_filter": {
+                                      "array": {
+                                        "{returns}": {
+                                          "from": [
+                                            "derived",
+                                            "entitled"
+                                          ]
+                                        }
+                                      },
+                                      "predicate": {
+                                        "{returns}": {
+                                          "comparison": {
+                                            "containing": {
+                                              "first_operand": {
+                                                "{returns}": {
+                                                  "item": [
+                                                    "title"
+                                                  ]
+                                                }
+                                              },
+                                              "second_operand": {
+                                                "{returns}": {
+                                                  "from": [
+                                                    "session",
+                                                    "query"
+                                                  ]
+                                                },
+                                                "default": ""
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "{returns}": {
+                              "either": [
+                                {
+                                  "condition": {
+                                    "{returns}": {
+                                      "comparison": {
+                                        "equal": {
+                                          "first_operand": {
+                                            "{returns}": {
+                                              "from": [
+                                                "session",
+                                                "query"
+                                              ]
+                                            },
+                                            "default": ""
+                                          },
+                                          "second_operand": ""
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "value": " you can watch"
+                                },
+                                {
+                                  "value": " matches"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "{returns}": {
+                  "object": {
+                    "type": "list",
+                    "direction": "grid",
+                    "weight": 1,
+                    "fill": "width",
+                    "items": {
+                      "{returns}": {
+                        "array_map": {
+                          "over": {
+                            "{returns}": {
+                              "array_filter": {
+                                "array": {
+                                  "{returns}": {
+                                    "from": [
+                                      "derived",
+                                      "entitled"
+                                    ]
+                                  }
+                                },
+                                "predicate": {
+                                  "{returns}": {
+                                    "comparison": {
+                                      "containing": {
+                                        "first_operand": {
+                                          "{returns}": {
+                                            "item": [
+                                              "title"
+                                            ]
+                                          }
+                                        },
+                                        "second_operand": {
+                                          "{returns}": {
+                                            "from": [
+                                              "session",
+                                              "query"
+                                            ]
+                                          },
+                                          "default": ""
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "into_self": true,
+                          "copy": [
+                            {
+                              "value": {
+                                "{returns}": {
+                                  "from": [
+                                    "user",
+                                    "history",
+                                    {
+                                      "{returns}": {
+                                        "item": [
+                                          "id"
+                                        ]
+                                      }
+                                    },
+                                    "progress"
+                                  ]
+                                },
+                                "default": 0
+                              },
+                              "to": [
+                                "progress"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "each": "poster",
+                    "minWidth": 240,
+                    "itemAspect": 1.78,
+                    "spacing": 10,
+                    "contentPadding": {
+                      "horizontal": 16,
+                      "bottom": 24
+                    },
+                    "onItemTap": {
+                      "do": [
+                        {
+                          "set": "session.selected",
+                          "to": {
+                            "{returns}": {
+                              "item": [
+                                "id"
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "push": "detail"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

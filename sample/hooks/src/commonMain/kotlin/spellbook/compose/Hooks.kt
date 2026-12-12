@@ -2,7 +2,6 @@ package spellbook.compose
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -15,8 +14,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import spellbook.Compute
@@ -52,11 +49,14 @@ public val LocalSpellbook = staticCompositionLocalOf<Spellbook> { error("No Spel
 internal class Inspector {
     var route by mutableStateOf<Route?>(null)
     var value by mutableStateOf<Any?>(null)
+    var element by mutableStateOf<Any?>(null)
     var open by mutableStateOf(false)
 
-    fun show(route: Route?, value: Any?) {
+    /** Shows [route] and [value]; with an [element], what is at [route] is a template, computed with it as `item`. */
+    fun show(route: Route?, value: Any?, element: Any? = null) {
         this.route = route
         this.value = value
+        this.element = element
         open = true
     }
 
@@ -68,13 +68,16 @@ internal class Inspector {
 internal val LocalInspector = staticCompositionLocalOf<Inspector?> { null }
 
 /**
- * Makes [spellbook] available to the hooks below. With [debug], a long press on anything marked [inspectable] shows
- * what the store holds behind it and what that computes to; without it, nothing of the inspector is installed.
+ * Makes [spellbook] available to the hooks below, drawing components from the templates for [platform]: those at
+ * `ux.<platform>`, and for what it doesn't define, those at `ux.common`. With [debug], a long press on a component
+ * shows what the store holds behind it and what that computes to; without it, nothing of the inspector is installed.
  */
 @Composable
-public fun SpellbookProvider(spellbook: Spellbook, debug: Boolean, content: @Composable () -> Unit) {
+public fun SpellbookProvider(spellbook: Spellbook, platform: String, debug: Boolean, content: @Composable () -> Unit) {
     val inspector = remember(debug) { if (debug) Inspector() else null }
-    CompositionLocalProvider(LocalSpellbook provides spellbook, LocalInspector provides inspector) {
+    val scope = rememberCoroutineScope()
+    val templates = remember(spellbook, platform, scope) { Templates(spellbook, platform, scope) }
+    CompositionLocalProvider(LocalSpellbook provides spellbook, LocalInspector provides inspector, LocalTemplates provides templates) {
         Box(Modifier.fillMaxSize()) {
             content()
             if (inspector != null) InspectorSheet(inspector)
@@ -106,18 +109,6 @@ public fun rememberWrite(): (path: String, value: Any?) -> Unit {
     val spellbook = LocalSpellbook.current
     val scope = rememberCoroutineScope()
     return remember(spellbook, scope) { { path, value -> scope.launch { spellbook.set(route(path), value) } } }
-}
-
-/** In debug builds, a long press shows what the store holds at [path]. Elsewhere it does nothing. */
-public fun Modifier.inspectable(path: String): Modifier = composed {
-    val inspector = LocalInspector.current
-    if (inspector == null) this else pointerInput(path) { detectTapGestures(onLongPress = { inspector.show(route(path), null) }) }
-}
-
-/** Clickable, and in debug builds, inspectable with a long press, which a separate [inspectable] can't be. */
-public fun Modifier.clickable(path: String, onClick: () -> Unit): Modifier = composed {
-    val inspector = LocalInspector.current
-    clickable(onClick = onClick, onLongClick = inspector?.let { { it.show(route(path), null) } })
 }
 
 @OptIn(ExperimentalFoundationApi::class)
