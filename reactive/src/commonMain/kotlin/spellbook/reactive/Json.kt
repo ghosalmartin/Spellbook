@@ -8,10 +8,20 @@ import kotlin.time.Instant
  */
 internal object Json {
 
-    /** [value] as compact JSON. A date is written as its ISO 8601 string. */
-    fun write(value: Any?): String = StringBuilder().also { write(value, it) }.toString()
+    /**
+     * How deeply arrays and objects may nest. Reading and writing recurse, and text from a socket or a response body
+     * such as two hundred thousand `[` would otherwise overflow the stack, which no `catch (e: Exception)` catches.
+     */
+    const val MAX_DEPTH = 512
 
-    private fun write(value: Any?, out: StringBuilder) {
+    /** The longest text [read] parses, so that a huge body fails rather than building a tree too big for memory. */
+    const val MAX_LENGTH = 16 * 1024 * 1024
+
+    /** [value] as compact JSON. A date is written as its ISO 8601 string. */
+    fun write(value: Any?): String = StringBuilder().also { write(value, it, 0) }.toString()
+
+    private fun write(value: Any?, out: StringBuilder, depth: Int) {
+        if ((value is Map<*, *> || value is List<*>) && depth >= MAX_DEPTH) throw IllegalArgumentException("JSON nested more than $MAX_DEPTH deep")
         when (value) {
             null -> out.append("null")
             is Boolean -> out.append(value)
@@ -31,7 +41,7 @@ internal object Json {
                     first = false
                     string(k.toString(), out)
                     out.append(':')
-                    write(v, out)
+                    write(v, out, depth + 1)
                 }
                 out.append('}')
             }
@@ -39,7 +49,7 @@ internal object Json {
                 out.append('[')
                 for (i in value.indices) {
                     if (i > 0) out.append(',')
-                    write(value[i], out)
+                    write(value[i], out, depth + 1)
                 }
                 out.append(']')
             }
@@ -66,6 +76,7 @@ internal object Json {
 
     /** The value [text] holds. Whole numbers are ints, or longs if they need to be; others are doubles. */
     fun read(text: String): Any? = Reader(text).run {
+        if (text.length > MAX_LENGTH) throw IllegalArgumentException("JSON of ${text.length} characters is longer than the most, $MAX_LENGTH")
         val value = value()
         space()
         if (at < text.length) bad("Unexpected ${text[at]}")
@@ -74,6 +85,7 @@ internal object Json {
 
     private class Reader(val text: String) {
         var at = 0
+        private var depth = 0
 
         fun bad(why: String): Nothing = throw IllegalArgumentException("$why at $at")
 
@@ -85,14 +97,19 @@ internal object Json {
             space()
             if (at >= text.length) bad("Unexpected end")
             return when (val c = text[at]) {
-                '{' -> obj()
-                '[' -> array()
+                '{' -> nested { obj() }
+                '[' -> nested { array() }
                 '"' -> string()
                 't' -> word("true", true)
                 'f' -> word("false", false)
                 'n' -> word("null", null)
                 else -> if (c == '-' || c in '0'..'9') number() else bad("Unexpected $c")
             }
+        }
+
+        private inline fun <T> nested(read: () -> T): T {
+            if (++depth > MAX_DEPTH) bad("Nested more than $MAX_DEPTH deep")
+            return read().also { depth-- }
         }
 
         private fun word(word: String, value: Any?): Any? {
@@ -174,7 +191,8 @@ internal object Json {
             while (at < text.length && text[at].let { it in '0'..'9' || it == '.' || it == 'e' || it == 'E' || it == '+' || it == '-' }) at++
             val s = text.substring(start, at)
             if (s.none { it == '.' || it == 'e' || it == 'E' }) s.toIntOrNull()?.let { return it } ?: s.toLongOrNull()?.let { return it }
-            return s.toDoubleOrNull() ?: bad("Bad number $s")
+            // A number too big for a double, such as 1e999, reads as infinity, which JSON can't hold.
+            return s.toDoubleOrNull()?.takeIf { it.isFinite() } ?: bad("Bad number $s")
         }
     }
 }

@@ -802,7 +802,7 @@ The value is the response:
 { "status": 200, "url": "https://…", "headers": [{ "name": "Content-Type", "value": "application/json" }], "body": { … }, "time": "<Instant>" }
 ```
 
-- **The body is parsed when it is JSON.** A content type that mentions `json` is parsed into maps and lists; anything else stays text. `time` is when it was fetched, a `kotlin.time.Instant`.
+- **The body is parsed when it is JSON.** A content type that mentions `json` is parsed into maps and lists; anything else stays text. `time` is when it was fetched, a `kotlin.time.Instant`. JSON nested more than 512 deep, longer than 16 MiB, or with a number too big for a double, such as `1e999`, doesn't parse, so that a hostile body fails rather than exhausting the stack or memory.
 - **A bad status is still a response.** A status outside 2xx, or JSON that doesn't parse, adds an `error`, such as `"HTTP 404"`, so `exists` can test for it. Only no response at all, a lost connection or the `timeout` passing, fails, so a `default` applies.
 - **Loading while in flight.** A `default` shows meanwhile, as it does for a route that hasn't arrived. Responses that come within `settle` arrive without a moment of loading first.
 - **A request is a route.** Requests that are equal, with the same `action` and `refresh`, are sent once for everything that reads them, while anything does. When what an expression asks for changes, the new request is sent, and the old one is cancelled if nothing else reads it. Once nothing reads a request it is forgotten, so reading it again fetches it again. A response, or a failure, stays while anything reads it: change `refresh`, to any new value, to fetch again.

@@ -134,6 +134,18 @@ class HttpTest {
     }
 
     @Test
+    fun `a body nested too deep is a bad JSON response rather than a crash`() = runTest {
+        val out = collecting(get("https://api.test/deep"))
+        then { http.respond("https://api.test/deep", "[".repeat(200_000)) }
+        val error = assertIs<String>(out.last().value()["error"])
+        assertTrue(error.startsWith("Bad JSON"), error)
+        // Reactive carries on.
+        val next = collecting(get("https://api.test/next"))
+        then { http.respond("https://api.test/next", "[1]") }
+        assertEquals(listOf(1), next.last().value()["body"])
+    }
+
+    @Test
     fun `a default shows while a request is in flight and when it fails`() = runTest {
         val out = collecting(get("https://api.test/a", default = "placeholder"))
         then { http.fail("https://api.test/a", "offline") }
