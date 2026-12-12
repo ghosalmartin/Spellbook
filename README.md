@@ -342,6 +342,26 @@ A `Source` is anything that streams the value at a route; the line above adapts 
 - `./gradlew :ui:run` opens a desktop window: the home screen as the content computes it, controls for the data and for storms, live metrics, every shared stored value as it updates, and the stored expressions to edit live.
 - `./gradlew run --args="watch"` streams the screens and takes `set <route> <json>` from the keyboard; `dump <dir>` writes the data and content as JSON.
 
+## Sample app
+
+[`sample/`](sample) is a streaming app for Android, iOS and desktop built on Spellbook: home, detail, search and profile screens, each computed by expressions held in an AnySubscripts store, with a fake backend filling it. The app around them is thin: it draws what `screens.*` computes and writes what the user does to `user.*` and `session.*`.
+
+Its `hooks` module is the client, Compose Multiplatform hooks over `Reactive`:
+
+```kotlin
+val rails = computedAt("screens.home.rails")   // Value, Loading or Failed, kept up to date
+val write = rememberWrite()                      // write("user.tier", "premium")
+Modifier.clickable("catalog.items.54") { … }     // in debug builds, a long press opens the inspector
+```
+
+`SpellbookProvider(spellbook, debug)` makes them available. With `debug`, a long press on anything marked shows what the store holds behind it, before anything is computed, and what that computes to, live; without it, none of the inspector is installed. Give `Reactive` a background scope, not the composition's, so expressions never compute on the main thread.
+
+- Desktop: `./gradlew :desktopApp:run`.
+- Android: `./gradlew :androidApp:installDebug`.
+- iOS: `xcodegen generate` in `sample/iosApp`, then open `SpellbookSample.xcodeproj` and run; the build runs Gradle for the shared framework.
+
+Like the playground, it is a separate build, not part of CI, and needs AnySubscripts in the local Maven repository.
+
 ## Performance
 
 | | JVM | macOS native, release |
