@@ -109,8 +109,15 @@ public class Reactive(
      * Streams what [expression] computes to: once when collected, then whenever it changes. Updates that arrive
      * together are computed together, once. A collector that falls behind gets the latest value.
      */
-    public fun stream(expression: Any?): Flow<Computed> = flow {
-        val root = Root(expression)
+    public fun stream(expression: Any?): Flow<Computed> = streaming(Root(expression, NoElement))
+
+    /**
+     * Streams what [expression] computes to with [element] as the current element, for `item` to read: what an
+     * action does with the component it was tapped on, say.
+     */
+    public fun stream(expression: Any?, element: Any?): Flow<Computed> = streaming(Root(expression, element))
+
+    private fun streaming(root: Root): Flow<Computed> = flow {
         started.start()
         events.send(Event.Watch(root))
         try {
@@ -160,7 +167,7 @@ public class Reactive(
     }
 
     /** A stream's expression. */
-    private class Root(val expression: Any?) : Node() {
+    private class Root(val expression: Any?, val element: Any?) : Node() {
         val out = Channel<Computed>(Channel.CONFLATED)
         var result: Computed? = null
         var sent: Computed? = null
@@ -306,7 +313,7 @@ public class Reactive(
                 when (node) {
                     is Root -> {
                         val result = try {
-                            Computed.Value(engine.compute(node.expression))
+                            Computed.Value(if (node.element === NoElement) engine.compute(node.expression) else engine.compute(node.expression, node.element))
                         } catch (e: ComputeException) {
                             if (e.loading) Computed.Loading(e) else Computed.Failed(e)
                         }
@@ -461,6 +468,8 @@ public class Reactive(
             return unwrap(whole)
         }
     }
+
+    private object NoElement
 
     private companion object {
         const val FROM = "from"

@@ -372,4 +372,14 @@ class ReactiveTest {
         update { this["user", "history"] = 2 }
         assertEquals(started, computed)
     }
+
+    @Test
+    fun `an expression may be computed with a current element`() = runTest {
+        store["prices", "x"] = 3
+        val reactive = Reactive(store, scope = backgroundScope)
+        val out = mutableListOf<Computed>()
+        backgroundScope.launch { reactive.stream(returns("from", listOf("prices", returns("item", listOf("id")))), mapOf("id" to "x")).toList(out) }
+        settle()
+        assertEquals(Computed.Value(3), out.last())
+    }
 }
