@@ -1,4 +1,4 @@
-// The app: its screens, the content that computes them, and a fake backend that fills the store.
+// The app: it only puts the framework together and connects to the (fake) server. Its screens are content.
 plugins {
     kotlin("multiplatform")
     id("com.android.kotlin.multiplatform.library")
@@ -26,7 +26,8 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":hooks"))
-            implementation("io.github.ghosalmartin:anysubscripts:0.1.0-SNAPSHOT")
+            implementation(project(":components"))
+            implementation(project(":server"))
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
             implementation(compose.runtime)
             implementation(compose.foundation)

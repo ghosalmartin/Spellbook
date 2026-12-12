@@ -1,0 +1,438 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "screen",
+      "title": {
+        "{returns}": {
+          "from": [
+            "user",
+            "name"
+          ]
+        }
+      },
+      "children": {
+        "{returns}": {
+          "list": [
+            {
+              "{returns}": {
+                "object": {
+                  "type": "facts",
+                  "items": {
+                    "{returns}": {
+                      "list": [
+                        {
+                          "{returns}": {
+                            "object": {
+                              "value": {
+                                "{returns}": {
+                                  "from": [
+                                    "user",
+                                    "tier"
+                                  ]
+                                }
+                              },
+                              "label": "plan"
+                            }
+                          }
+                        },
+                        {
+                          "{returns}": {
+                            "object": {
+                              "value": {
+                                "{returns}": {
+                                  "count": {
+                                    "of": {
+                                      "{returns}": {
+                                        "from": [
+                                          "derived",
+                                          "entitled"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "label": "titles"
+                            }
+                          }
+                        },
+                        {
+                          "{returns}": {
+                            "object": {
+                              "value": {
+                                "{returns}": {
+                                  "count": {
+                                    "of": {
+                                      "{returns}": {
+                                        "from": [
+                                          "derived",
+                                          "continueWatching"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "label": "on the go"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "{returns}": {
+                "object": {
+                  "type": "button",
+                  "label": {
+                    "{returns}": {
+                      "either": [
+                        {
+                          "condition": {
+                            "{returns}": {
+                              "from": [
+                                "derived",
+                                "isPremium"
+                              ]
+                            }
+                          },
+                          "value": "Go back to basic"
+                        },
+                        {
+                          "condition": true,
+                          "value": "Go premium"
+                        }
+                      ]
+                    }
+                  },
+                  "style": "primary",
+                  "onTap": {
+                    "do": [
+                      {
+                        "set": "user.tier",
+                        "to": {
+                          "{returns}": {
+                            "either": [
+                              {
+                                "condition": {
+                                  "{returns}": {
+                                    "from": [
+                                      "derived",
+                                      "isPremium"
+                                    ]
+                                  }
+                                },
+                                "value": "basic"
+                              },
+                              {
+                                "condition": true,
+                                "value": "premium"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "set": "user.entitlements.premium",
+                        "to": {
+                          "{returns}": {
+                            "either": [
+                              {
+                                "condition": {
+                                  "{returns}": {
+                                    "from": [
+                                      "derived",
+                                      "isPremium"
+                                    ]
+                                  }
+                                },
+                                "value": null
+                              },
+                              {
+                                "condition": true,
+                                "value": true
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "{returns}": {
+                "object": {
+                  "type": "chips",
+                  "title": "Region",
+                  "options": {
+                    "{returns}": {
+                      "array_map": {
+                        "over": {
+                          "{returns}": {
+                            "from": [
+                              "config",
+                              "regions"
+                            ]
+                          }
+                        },
+                        "copy": [
+                          {
+                            "value": {
+                              "{returns}": {
+                                "item": []
+                              }
+                            },
+                            "to": [
+                              "label"
+                            ]
+                          },
+                          {
+                            "value": {
+                              "{returns}": {
+                                "comparison": {
+                                  "equal": {
+                                    "first_operand": {
+                                      "{returns}": {
+                                        "item": []
+                                      }
+                                    },
+                                    "second_operand": {
+                                      "{returns}": {
+                                        "from": [
+                                          "user",
+                                          "region"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "to": [
+                              "selected"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "onTap": {
+                    "do": [
+                      {
+                        "set": "user.region",
+                        "to": {
+                          "{returns}": {
+                            "item": [
+                              "label"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "{returns}": {
+                "object": {
+                  "type": "chips",
+                  "title": "Your packs",
+                  "options": {
+                    "{returns}": {
+                      "array_map": {
+                        "over": {
+                          "{returns}": {
+                            "from": [
+                              "config",
+                              "packs"
+                            ]
+                          }
+                        },
+                        "copy": [
+                          {
+                            "value": {
+                              "{returns}": {
+                                "item": []
+                              }
+                            },
+                            "to": [
+                              "label"
+                            ]
+                          },
+                          {
+                            "value": {
+                              "{returns}": {
+                                "exists": {
+                                  "value": {
+                                    "{returns}": {
+                                      "from": [
+                                        "user",
+                                        "entitlements",
+                                        {
+                                          "{returns}": {
+                                            "item": []
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "to": [
+                              "selected"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "onTap": {
+                    "do": [
+                      {
+                        "set": [
+                          "user",
+                          "entitlements",
+                          {
+                            "{returns}": {
+                              "item": [
+                                "label"
+                              ]
+                            }
+                          }
+                        ],
+                        "to": {
+                          "{returns}": {
+                            "either": [
+                              {
+                                "condition": {
+                                  "{returns}": {
+                                    "item": [
+                                      "selected"
+                                    ]
+                                  }
+                                },
+                                "value": null
+                              },
+                              {
+                                "condition": true,
+                                "value": true
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "{returns}": {
+                "object": {
+                  "type": "chips",
+                  "title": "Genres you like",
+                  "options": {
+                    "{returns}": {
+                      "array_map": {
+                        "over": {
+                          "{returns}": {
+                            "from": [
+                              "config",
+                              "genres"
+                            ]
+                          }
+                        },
+                        "copy": [
+                          {
+                            "value": {
+                              "{returns}": {
+                                "item": []
+                              }
+                            },
+                            "to": [
+                              "label"
+                            ]
+                          },
+                          {
+                            "value": {
+                              "{returns}": {
+                                "exists": {
+                                  "value": {
+                                    "{returns}": {
+                                      "from": [
+                                        "user",
+                                        "preferences",
+                                        "genres",
+                                        {
+                                          "{returns}": {
+                                            "item": []
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "to": [
+                              "selected"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "onTap": {
+                    "do": [
+                      {
+                        "set": [
+                          "user",
+                          "preferences",
+                          "genres",
+                          {
+                            "{returns}": {
+                              "item": [
+                                "label"
+                              ]
+                            }
+                          }
+                        ],
+                        "to": {
+                          "{returns}": {
+                            "either": [
+                              {
+                                "condition": {
+                                  "{returns}": {
+                                    "item": [
+                                      "selected"
+                                    ]
+                                  }
+                                },
+                                "value": null
+                              },
+                              {
+                                "condition": true,
+                                "value": 2
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

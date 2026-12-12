@@ -1,0 +1,44 @@
+{
+  "{returns}": {
+    "array_subscript": {
+      "index": 0,
+      "of": {
+        "{returns}": {
+          "array_filter": {
+            "array": {
+              "{returns}": {
+                "from": [
+                  "catalog",
+                  "items"
+                ]
+              }
+            },
+            "predicate": {
+              "{returns}": {
+                "comparison": {
+                  "equal": {
+                    "first_operand": {
+                      "{returns}": {
+                        "item": [
+                          "id"
+                        ]
+                      }
+                    },
+                    "second_operand": {
+                      "{returns}": {
+                        "from": [
+                          "session",
+                          "selected"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

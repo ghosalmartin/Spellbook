@@ -1,0 +1,262 @@
+{
+  "{returns}": {
+    "array_filter": {
+      "array": {
+        "{returns}": {
+          "either": [
+            {
+              "condition": {
+                "{returns}": {
+                  "comparison": {
+                    "equal": {
+                      "first_operand": {
+                        "{returns}": {
+                          "from": [
+                            "config",
+                            "experiments",
+                            "railOrder"
+                          ]
+                        }
+                      },
+                      "second_operand": "B"
+                    }
+                  }
+                }
+              },
+              "value": [
+                {
+                  "{returns}": {
+                    "object": {
+                      "id": "trending",
+                      "title": "Trending",
+                      "items": {
+                        "{returns}": {
+                          "from": [
+                            "derived",
+                            "trending"
+                          ]
+                        }
+                      },
+                      "visible": true
+                    }
+                  }
+                },
+                {
+                  "{returns}": {
+                    "object": {
+                      "id": "forYou",
+                      "title": "For you",
+                      "items": {
+                        "{returns}": {
+                          "from": [
+                            "derived",
+                            "forYou"
+                          ]
+                        }
+                      },
+                      "visible": true
+                    }
+                  }
+                },
+                {
+                  "{returns}": {
+                    "object": {
+                      "id": "continueWatching",
+                      "title": "Continue watching",
+                      "items": {
+                        "{returns}": {
+                          "from": [
+                            "derived",
+                            "continueWatching"
+                          ]
+                        }
+                      },
+                      "visible": true
+                    }
+                  }
+                },
+                {
+                  "{returns}": {
+                    "object": {
+                      "id": "newReleases",
+                      "title": "New",
+                      "items": {
+                        "{returns}": {
+                          "from": [
+                            "derived",
+                            "newReleases"
+                          ]
+                        }
+                      },
+                      "visible": true
+                    }
+                  }
+                },
+                {
+                  "{returns}": {
+                    "object": {
+                      "id": "kids",
+                      "title": "For kids",
+                      "items": {
+                        "{returns}": {
+                          "from": [
+                            "derived",
+                            "kids"
+                          ]
+                        }
+                      },
+                      "visible": {
+                        "{returns}": {
+                          "from": [
+                            "config",
+                            "flags",
+                            "kidsRail"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "condition": true,
+              "value": [
+                {
+                  "{returns}": {
+                    "object": {
+                      "id": "continueWatching",
+                      "title": "Continue watching",
+                      "items": {
+                        "{returns}": {
+                          "from": [
+                            "derived",
+                            "continueWatching"
+                          ]
+                        }
+                      },
+                      "visible": true
+                    }
+                  }
+                },
+                {
+                  "{returns}": {
+                    "object": {
+                      "id": "forYou",
+                      "title": "For you",
+                      "items": {
+                        "{returns}": {
+                          "from": [
+                            "derived",
+                            "forYou"
+                          ]
+                        }
+                      },
+                      "visible": true
+                    }
+                  }
+                },
+                {
+                  "{returns}": {
+                    "object": {
+                      "id": "trending",
+                      "title": "Trending",
+                      "items": {
+                        "{returns}": {
+                          "from": [
+                            "derived",
+                            "trending"
+                          ]
+                        }
+                      },
+                      "visible": true
+                    }
+                  }
+                },
+                {
+                  "{returns}": {
+                    "object": {
+                      "id": "newReleases",
+                      "title": "New",
+                      "items": {
+                        "{returns}": {
+                          "from": [
+                            "derived",
+                            "newReleases"
+                          ]
+                        }
+                      },
+                      "visible": true
+                    }
+                  }
+                },
+                {
+                  "{returns}": {
+                    "object": {
+                      "id": "kids",
+                      "title": "For kids",
+                      "items": {
+                        "{returns}": {
+                          "from": [
+                            "derived",
+                            "kids"
+                          ]
+                        }
+                      },
+                      "visible": {
+                        "{returns}": {
+                          "from": [
+                            "config",
+                            "flags",
+                            "kidsRail"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "predicate": {
+        "{returns}": {
+          "yes": {
+            "if": [
+              {
+                "{returns}": {
+                  "item": [
+                    "visible"
+                  ]
+                }
+              },
+              {
+                "{returns}": {
+                  "comparison": {
+                    "greater": {
+                      "first_operand": {
+                        "{returns}": {
+                          "count": {
+                            "of": {
+                              "{returns}": {
+                                "item": [
+                                  "items"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "second_operand": 0
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

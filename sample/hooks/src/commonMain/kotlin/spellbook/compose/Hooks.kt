@@ -51,6 +51,18 @@ public val LocalSpellbook = staticCompositionLocalOf<Spellbook> { error("No Spel
 /** Where long-pressed components are shown; there is one only in debug builds. */
 internal class Inspector {
     var route by mutableStateOf<Route?>(null)
+    var value by mutableStateOf<Any?>(null)
+    var open by mutableStateOf(false)
+
+    fun show(route: Route?, value: Any?) {
+        this.route = route
+        this.value = value
+        open = true
+    }
+
+    fun close() {
+        open = false
+    }
 }
 
 internal val LocalInspector = staticCompositionLocalOf<Inspector?> { null }
@@ -99,12 +111,15 @@ public fun rememberWrite(): (path: String, value: Any?) -> Unit {
 /** In debug builds, a long press shows what the store holds at [path]. Elsewhere it does nothing. */
 public fun Modifier.inspectable(path: String): Modifier = composed {
     val inspector = LocalInspector.current
-    if (inspector == null) this else pointerInput(path) { detectTapGestures(onLongPress = { inspector.route = route(path) }) }
+    if (inspector == null) this else pointerInput(path) { detectTapGestures(onLongPress = { inspector.show(route(path), null) }) }
 }
 
 /** Clickable, and in debug builds, inspectable with a long press, which a separate [inspectable] can't be. */
-@OptIn(ExperimentalFoundationApi::class)
 public fun Modifier.clickable(path: String, onClick: () -> Unit): Modifier = composed {
     val inspector = LocalInspector.current
-    combinedClickable(onClick = onClick, onLongClick = inspector?.let { { it.route = route(path) } })
+    clickable(onClick = onClick, onLongClick = inspector?.let { { it.show(route(path), null) } })
 }
+
+@OptIn(ExperimentalFoundationApi::class)
+internal fun Modifier.clickable(onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
+    combinedClickable(onClick = onClick, onLongClick = onLongClick)

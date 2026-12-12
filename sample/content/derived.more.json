@@ -1,0 +1,86 @@
+{
+  "{returns}": {
+    "array_slice": {
+      "of": {
+        "{returns}": {
+          "array_filter": {
+            "array": {
+              "{returns}": {
+                "from": [
+                  "derived",
+                  "entitled"
+                ]
+              }
+            },
+            "predicate": {
+              "{returns}": {
+                "yes": {
+                  "if": [
+                    {
+                      "{returns}": {
+                        "comparison": {
+                          "equal": {
+                            "first_operand": {
+                              "{returns}": {
+                                "item": [
+                                  "genre"
+                                ]
+                              }
+                            },
+                            "second_operand": {
+                              "{returns}": {
+                                "from": [
+                                  "derived",
+                                  "selected",
+                                  "genre"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "{returns}": {
+                        "yes": {
+                          "unless": [
+                            {
+                              "{returns}": {
+                                "comparison": {
+                                  "equal": {
+                                    "first_operand": {
+                                      "{returns}": {
+                                        "item": [
+                                          "id"
+                                        ]
+                                      }
+                                    },
+                                    "second_operand": {
+                                      "{returns}": {
+                                        "from": [
+                                          "derived",
+                                          "selected",
+                                          "id"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "to": 12
+    }
+  },
+  "default": []
+}

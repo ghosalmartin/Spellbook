@@ -1,0 +1,38 @@
+{
+  "{returns}": {
+    "array_slice": {
+      "of": {
+        "{returns}": {
+          "array_filter": {
+            "array": {
+              "{returns}": {
+                "from": [
+                  "derived",
+                  "entitled"
+                ]
+              }
+            },
+            "predicate": {
+              "{returns}": {
+                "comparison": {
+                  "equal": {
+                    "first_operand": {
+                      "{returns}": {
+                        "item": [
+                          "kids"
+                        ]
+                      }
+                    },
+                    "second_operand": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "to": 20
+    }
+  },
+  "default": []
+}

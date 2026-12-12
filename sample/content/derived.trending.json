@@ -1,0 +1,41 @@
+{
+  "{returns}": {
+    "array_slice": {
+      "of": {
+        "{returns}": {
+          "array_sort": {
+            "array": {
+              "{returns}": {
+                "from": [
+                  "derived",
+                  "entitled"
+                ]
+              }
+            },
+            "predicates": [
+              {
+                "value": {
+                  "{returns}": {
+                    "item": [
+                      {
+                        "{returns}": {
+                          "from": [
+                            "config",
+                            "trendingBy"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                "order": "descending"
+              }
+            ]
+          }
+        }
+      },
+      "to": 20
+    }
+  },
+  "default": []
+}

@@ -1,0 +1,17 @@
+{
+  "{returns}": {
+    "comparison": {
+      "equal": {
+        "first_operand": {
+          "{returns}": {
+            "from": [
+              "user",
+              "tier"
+            ]
+          }
+        },
+        "second_operand": "premium"
+      }
+    }
+  }
+}

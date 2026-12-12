@@ -1,0 +1,88 @@
+{
+  "{returns}": {
+    "array_filter": {
+      "array": {
+        "{returns}": {
+          "from": [
+            "catalog",
+            "items"
+          ]
+        }
+      },
+      "predicate": {
+        "{returns}": {
+          "yes": {
+            "if": [
+              {
+                "{returns}": {
+                  "exists": {
+                    "value": {
+                      "{returns}": {
+                        "from": [
+                          "user",
+                          "entitlements",
+                          {
+                            "{returns}": {
+                              "item": [
+                                "entitlement"
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "{returns}": {
+                  "any": [
+                    {
+                      "{returns}": {
+                        "comparison": {
+                          "equal": {
+                            "first_operand": {
+                              "{returns}": {
+                                "item": [
+                                  "region"
+                                ]
+                              }
+                            },
+                            "second_operand": "ALL"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "{returns}": {
+                        "comparison": {
+                          "equal": {
+                            "first_operand": {
+                              "{returns}": {
+                                "item": [
+                                  "region"
+                                ]
+                              }
+                            },
+                            "second_operand": {
+                              "{returns}": {
+                                "from": [
+                                  "user",
+                                  "region"
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

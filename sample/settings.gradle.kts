@@ -26,4 +26,9 @@ rootProject.name = "sample"
 // Spellbook itself, built from this checkout.
 includeBuild("..")
 
-include(":hooks", ":shared", ":desktopApp", ":androidApp")
+// The framework: Spellbook's client hooks, and the components that draw what content describes.
+include(":hooks", ":components")
+// A fake backend standing in for a real server: data, and the content in content/.
+include(":server")
+// The app, which only puts the framework together, and its platforms.
+include(":shared", ":desktopApp", ":androidApp")

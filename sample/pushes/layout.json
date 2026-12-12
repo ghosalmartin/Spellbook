@@ -1,0 +1,296 @@
+{
+  "screens.home": {
+    "{returns}": {
+      "object": {
+        "type": "screen",
+        "title": "Your Saturday",
+        "children": {
+          "{returns}": {
+            "list": [
+              {
+                "{returns}": {
+                  "object": {
+                    "type": "rail",
+                    "title": "Short and sweet, under 40 minutes",
+                    "items": {
+                      "{returns}": {
+                        "array_map": {
+                          "over": {
+                            "{returns}": {
+                              "array_slice": {
+                                "of": {
+                                  "{returns}": {
+                                    "array_filter": {
+                                      "array": {
+                                        "{returns}": {
+                                          "from": [
+                                            "derived",
+                                            "entitled"
+                                          ]
+                                        }
+                                      },
+                                      "predicate": {
+                                        "{returns}": {
+                                          "comparison": {
+                                            "less": {
+                                              "first_operand": {
+                                                "{returns}": {
+                                                  "item": [
+                                                    "minutes"
+                                                  ]
+                                                }
+                                              },
+                                              "second_operand": 40
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                },
+                                "to": 20
+                              }
+                            },
+                            "default": []
+                          },
+                          "into_self": true,
+                          "copy": [
+                            {
+                              "value": {
+                                "{returns}": {
+                                  "from": [
+                                    "user",
+                                    "history",
+                                    {
+                                      "{returns}": {
+                                        "item": [
+                                          "id"
+                                        ]
+                                      }
+                                    },
+                                    "progress"
+                                  ]
+                                },
+                                "default": 0
+                              },
+                              "to": [
+                                "progress"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "onItemTap": {
+                      "do": [
+                        {
+                          "set": "session.selected",
+                          "to": {
+                            "{returns}": {
+                              "item": [
+                                "id"
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "push": "detail"
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "{returns}": {
+                  "object": {
+                    "type": "stack",
+                    "children": {
+                      "{returns}": {
+                        "array_map": {
+                          "over": {
+                            "{returns}": {
+                              "from": [
+                                "screens",
+                                "rails"
+                              ]
+                            }
+                          },
+                          "copy": [
+                            {
+                              "value": "rail",
+                              "to": [
+                                "type"
+                              ]
+                            },
+                            {
+                              "value": {
+                                "{returns}": {
+                                  "item": [
+                                    "title"
+                                  ]
+                                }
+                              },
+                              "to": [
+                                "title"
+                              ]
+                            },
+                            {
+                              "value": {
+                                "{returns}": {
+                                  "array_map": {
+                                    "over": {
+                                      "{returns}": {
+                                        "item": [
+                                          "items"
+                                        ]
+                                      }
+                                    },
+                                    "into_self": true,
+                                    "copy": [
+                                      {
+                                        "value": {
+                                          "{returns}": {
+                                            "from": [
+                                              "user",
+                                              "history",
+                                              {
+                                                "{returns}": {
+                                                  "item": [
+                                                    "id"
+                                                  ]
+                                                }
+                                              },
+                                              "progress"
+                                            ]
+                                          },
+                                          "default": 0
+                                        },
+                                        "to": [
+                                          "progress"
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "to": [
+                                "items"
+                              ]
+                            },
+                            {
+                              "value": {
+                                "{returns}": {
+                                  "list": [
+                                    "derived",
+                                    {
+                                      "{returns}": {
+                                        "item": [
+                                          "id"
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              "to": [
+                                "inspect"
+                              ]
+                            },
+                            {
+                              "value": {
+                                "do": [
+                                  {
+                                    "set": "session.selected",
+                                    "to": {
+                                      "{returns}": {
+                                        "item": [
+                                          "id"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "push": "detail"
+                                  }
+                                ]
+                              },
+                              "to": [
+                                "onItemTap"
+                              ]
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "{returns}": {
+                  "either": [
+                    {
+                      "condition": {
+                        "{returns}": {
+                          "yes": {
+                            "if": [
+                              {
+                                "{returns}": {
+                                  "from": [
+                                    "config",
+                                    "flags",
+                                    "upsell"
+                                  ]
+                                }
+                              },
+                              {
+                                "{returns}": {
+                                  "yes": {
+                                    "unless": [
+                                      {
+                                        "{returns}": {
+                                          "from": [
+                                            "derived",
+                                            "isPremium"
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "value": {
+                        "{returns}": {
+                          "object": {
+                            "type": "banner",
+                            "title": "Free for a week",
+                            "subtitle": "Try premium tonight, cancel any time",
+                            "onTap": {
+                              "do": [
+                                {
+                                  "tab": "profile"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "condition": true,
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

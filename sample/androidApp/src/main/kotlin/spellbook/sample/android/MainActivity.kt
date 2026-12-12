@@ -1,18 +1,48 @@
 package spellbook.sample.android
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import spellbook.sample.DebugPushes
 import spellbook.sample.SampleApp
+import java.io.File
 
-/** The app for Android, with the inspector in debuggable builds only. */
+/**
+ * The app for Android, with the inspector in debuggable builds only. Those builds also take content pushes, as a
+ * server would send them: a JSON file of routes and values, pushed to the app's files and announced with
+ * `adb shell am broadcast -a spellbook.sample.PUSH --es file content.json`.
+ */
 class MainActivity : ComponentActivity() {
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val name = intent.getStringExtra("file") ?: return
+            val file = File(getExternalFilesDir(null), name)
+            if (file.exists()) DebugPushes.pushes.tryEmit(file.readText())
+        }
+    }
+    private var listening = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        if (debug) {
+            val filter = IntentFilter("spellbook.sample.PUSH")
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED) else @Suppress("UnspecifiedRegisterReceiverFlag") registerReceiver(receiver, filter)
+            listening = true
+        }
         setContent { SampleApp(debug) }
+    }
+
+    override fun onDestroy() {
+        if (listening) unregisterReceiver(receiver)
+        super.onDestroy()
     }
 }

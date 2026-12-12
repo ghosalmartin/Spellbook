@@ -1,0 +1,58 @@
+{
+  "{returns}": {
+    "array_slice": {
+      "of": {
+        "{returns}": {
+          "array_sort": {
+            "array": {
+              "{returns}": {
+                "array_filter": {
+                  "array": {
+                    "{returns}": {
+                      "from": [
+                        "derived",
+                        "unwatched"
+                      ]
+                    }
+                  },
+                  "predicate": {
+                    "{returns}": {
+                      "exists": {
+                        "value": {
+                          "{returns}": {
+                            "from": [
+                              "user",
+                              "preferences",
+                              "genres",
+                              {
+                                "{returns}": {
+                                  "item": [
+                                    "genre"
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "predicates": [
+              {
+                "key_path": [
+                  "popularity"
+                ],
+                "order": "descending"
+              }
+            ]
+          }
+        }
+      },
+      "to": 20
+    }
+  },
+  "default": []
+}

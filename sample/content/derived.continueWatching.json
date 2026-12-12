@@ -1,0 +1,75 @@
+{
+  "{returns}": {
+    "array_slice": {
+      "of": {
+        "{returns}": {
+          "array_sort": {
+            "array": {
+              "{returns}": {
+                "array_filter": {
+                  "array": {
+                    "{returns}": {
+                      "from": [
+                        "derived",
+                        "entitled"
+                      ]
+                    }
+                  },
+                  "predicate": {
+                    "{returns}": {
+                      "comparison": {
+                        "less": {
+                          "first_operand": {
+                            "{returns}": {
+                              "from": [
+                                "user",
+                                "history",
+                                {
+                                  "{returns}": {
+                                    "item": [
+                                      "id"
+                                    ]
+                                  }
+                                },
+                                "progress"
+                              ]
+                            }
+                          },
+                          "second_operand": 0.95
+                        }
+                      }
+                    },
+                    "default": false
+                  }
+                }
+              }
+            },
+            "predicates": [
+              {
+                "value": {
+                  "{returns}": {
+                    "from": [
+                      "user",
+                      "history",
+                      {
+                        "{returns}": {
+                          "item": [
+                            "id"
+                          ]
+                        }
+                      },
+                      "at"
+                    ]
+                  }
+                },
+                "order": "descending"
+              }
+            ]
+          }
+        }
+      },
+      "to": 10
+    }
+  },
+  "default": []
+}

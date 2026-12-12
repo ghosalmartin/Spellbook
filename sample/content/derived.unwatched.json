@@ -1,0 +1,43 @@
+{
+  "{returns}": {
+    "array_filter": {
+      "array": {
+        "{returns}": {
+          "from": [
+            "derived",
+            "entitled"
+          ]
+        }
+      },
+      "predicate": {
+        "{returns}": {
+          "yes": {
+            "unless": [
+              {
+                "{returns}": {
+                  "exists": {
+                    "value": {
+                      "{returns}": {
+                        "from": [
+                          "user",
+                          "history",
+                          {
+                            "{returns}": {
+                              "item": [
+                                "id"
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,438 @@
+{
+  "{returns}": {
+    "object": {
+      "type": "screen",
+      "children": {
+        "{returns}": {
+          "list": [
+            {
+              "{returns}": {
+                "object": {
+                  "type": "hero",
+                  "title": {
+                    "{returns}": {
+                      "from": [
+                        "derived",
+                        "selected",
+                        "title"
+                      ]
+                    }
+                  },
+                  "genre": {
+                    "{returns}": {
+                      "from": [
+                        "derived",
+                        "selected",
+                        "genre"
+                      ]
+                    }
+                  },
+                  "inspect": "derived.selected"
+                }
+              }
+            },
+            {
+              "{returns}": {
+                "object": {
+                  "type": "facts",
+                  "items": {
+                    "{returns}": {
+                      "list": [
+                        {
+                          "{returns}": {
+                            "object": {
+                              "value": {
+                                "{returns}": {
+                                  "from": [
+                                    "derived",
+                                    "selected",
+                                    "minutes"
+                                  ]
+                                }
+                              },
+                              "label": "min"
+                            }
+                          }
+                        },
+                        {
+                          "{returns}": {
+                            "object": {
+                              "value": {
+                                "{returns}": {
+                                  "from": [
+                                    "derived",
+                                    "selected",
+                                    "popularity"
+                                  ]
+                                }
+                              },
+                              "label": "♥"
+                            }
+                          }
+                        },
+                        {
+                          "{returns}": {
+                            "object": {
+                              "value": {
+                                "{returns}": {
+                                  "from": [
+                                    "derived",
+                                    "selected",
+                                    "entitlement"
+                                  ]
+                                }
+                              },
+                              "label": "pack"
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "{returns}": {
+                "either": [
+                  {
+                    "condition": {
+                      "{returns}": {
+                        "exists": {
+                          "value": {
+                            "{returns}": {
+                              "from": [
+                                "user",
+                                "entitlements",
+                                {
+                                  "{returns}": {
+                                    "from": [
+                                      "derived",
+                                      "selected",
+                                      "entitlement"
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "value": {
+                      "{returns}": {
+                        "object": {
+                          "type": "button",
+                          "label": {
+                            "{returns}": {
+                              "either": [
+                                {
+                                  "condition": {
+                                    "{returns}": {
+                                      "comparison": {
+                                        "greater": {
+                                          "first_operand": {
+                                            "{returns}": {
+                                              "from": [
+                                                "user",
+                                                "history",
+                                                {
+                                                  "{returns}": {
+                                                    "from": [
+                                                      "derived",
+                                                      "selected",
+                                                      "id"
+                                                    ]
+                                                  }
+                                                },
+                                                "progress"
+                                              ]
+                                            },
+                                            "default": 0
+                                          },
+                                          "second_operand": 0
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "value": "Resume"
+                                },
+                                {
+                                  "condition": true,
+                                  "value": "Play"
+                                }
+                              ]
+                            }
+                          },
+                          "progress": {
+                            "{returns}": {
+                              "from": [
+                                "user",
+                                "history",
+                                {
+                                  "{returns}": {
+                                    "from": [
+                                      "derived",
+                                      "selected",
+                                      "id"
+                                    ]
+                                  }
+                                },
+                                "progress"
+                              ]
+                            },
+                            "default": 0
+                          },
+                          "style": "primary",
+                          "onTap": {
+                            "do": [
+                              {
+                                "set": [
+                                  "user",
+                                  "history",
+                                  {
+                                    "{returns}": {
+                                      "from": [
+                                        "derived",
+                                        "selected",
+                                        "id"
+                                      ]
+                                    }
+                                  }
+                                ],
+                                "to": {
+                                  "{returns}": {
+                                    "object": {
+                                      "progress": {
+                                        "{returns}": {
+                                          "either": [
+                                            {
+                                              "condition": {
+                                                "{returns}": {
+                                                  "comparison": {
+                                                    "less": {
+                                                      "first_operand": {
+                                                        "{returns}": {
+                                                          "from": [
+                                                            "user",
+                                                            "history",
+                                                            {
+                                                              "{returns}": {
+                                                                "from": [
+                                                                  "derived",
+                                                                  "selected",
+                                                                  "id"
+                                                                ]
+                                                              }
+                                                            },
+                                                            "progress"
+                                                          ]
+                                                        },
+                                                        "default": 0
+                                                      },
+                                                      "second_operand": 0.25
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "value": 0.25
+                                            },
+                                            {
+                                              "condition": {
+                                                "{returns}": {
+                                                  "comparison": {
+                                                    "less": {
+                                                      "first_operand": {
+                                                        "{returns}": {
+                                                          "from": [
+                                                            "user",
+                                                            "history",
+                                                            {
+                                                              "{returns}": {
+                                                                "from": [
+                                                                  "derived",
+                                                                  "selected",
+                                                                  "id"
+                                                                ]
+                                                              }
+                                                            },
+                                                            "progress"
+                                                          ]
+                                                        },
+                                                        "default": 0
+                                                      },
+                                                      "second_operand": 0.5
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "value": 0.5
+                                            },
+                                            {
+                                              "condition": {
+                                                "{returns}": {
+                                                  "comparison": {
+                                                    "less": {
+                                                      "first_operand": {
+                                                        "{returns}": {
+                                                          "from": [
+                                                            "user",
+                                                            "history",
+                                                            {
+                                                              "{returns}": {
+                                                                "from": [
+                                                                  "derived",
+                                                                  "selected",
+                                                                  "id"
+                                                                ]
+                                                              }
+                                                            },
+                                                            "progress"
+                                                          ]
+                                                        },
+                                                        "default": 0
+                                                      },
+                                                      "second_operand": 0.75
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "value": 0.75
+                                            },
+                                            {
+                                              "condition": true,
+                                              "value": 1.0
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "at": {
+                                        "{returns}": {
+                                          "from": [
+                                            "config",
+                                            "now"
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "condition": true,
+                    "value": {
+                      "{returns}": {
+                        "object": {
+                          "type": "button",
+                          "label": "Unlock this pack",
+                          "detail": {
+                            "{returns}": {
+                              "from": [
+                                "derived",
+                                "selected",
+                                "entitlement"
+                              ]
+                            }
+                          },
+                          "style": "warning",
+                          "onTap": {
+                            "do": [
+                              {
+                                "set": [
+                                  "user",
+                                  "entitlements",
+                                  {
+                                    "{returns}": {
+                                      "from": [
+                                        "derived",
+                                        "selected",
+                                        "entitlement"
+                                      ]
+                                    }
+                                  }
+                                ],
+                                "to": true
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "{returns}": {
+                "object": {
+                  "type": "rail",
+                  "title": "More like this",
+                  "items": {
+                    "{returns}": {
+                      "array_map": {
+                        "over": {
+                          "{returns}": {
+                            "from": [
+                              "derived",
+                              "more"
+                            ]
+                          }
+                        },
+                        "into_self": true,
+                        "copy": [
+                          {
+                            "value": {
+                              "{returns}": {
+                                "from": [
+                                  "user",
+                                  "history",
+                                  {
+                                    "{returns}": {
+                                      "item": [
+                                        "id"
+                                      ]
+                                    }
+                                  },
+                                  "progress"
+                                ]
+                              },
+                              "default": 0
+                            },
+                            "to": [
+                              "progress"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "inspect": "derived.more",
+                  "onItemTap": {
+                    "do": [
+                      {
+                        "set": "session.selected",
+                        "to": {
+                          "{returns}": {
+                            "item": [
+                              "id"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

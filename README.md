@@ -351,23 +351,17 @@ A `Source` is anything that streams the value at a route; the line above adapts 
 
 ## Sample app
 
-[`sample/`](sample) is a streaming app for Android, iOS and desktop built on Spellbook: home, detail, search and profile screens, each computed by expressions held in an AnySubscripts store, with a fake backend filling it. The app around them is thin: it draws what `screens.*` computes and writes what the user does to `user.*` and `session.*`.
+[`sample/`](sample) is a streaming app for Android, iOS and desktop that is mostly data: every screen, the tab bar, every list and every action is JSON in [`sample/content`](sample/content), one file per route, and the code is a framework that draws whatever that content describes. See [its README](sample/README.md).
 
-Its `hooks` module is the client, Compose Multiplatform hooks over `Reactive`:
+Its `hooks` module is the client, Compose Multiplatform over `Reactive`:
 
 ```kotlin
-val rails = computedAt("screens.home.rails")   // Value, Loading or Failed, kept up to date
-val write = rememberWrite()                      // write("user.tier", "premium")
-Modifier.clickable("catalog.items.54") { … }     // in debug builds, a long press opens the inspector
+RenderScreen("screens.home")                 // draws the components the screen computes
+val perform = rememberPerform()              // perform(node["onTap"], node): actions are data
+Modifier.component(node)                     // taps perform its action; long presses inspect it, in debug builds
 ```
 
-`SpellbookProvider(spellbook, debug)` makes them available. With `debug`, a long press on anything marked shows what the store holds behind it, before anything is computed, and what that computes to, live; without it, none of the inspector is installed. Give `Reactive` a background scope, not the composition's, so expressions never compute on the main thread.
-
-- Desktop: `./gradlew :desktopApp:run`.
-- Android: `./gradlew :androidApp:installDebug`.
-- iOS: `xcodegen generate` in `sample/iosApp`, then open `SpellbookSample.xcodeproj` and run; the build runs Gradle for the shared framework.
-
-Like the playground, it is a separate build, not part of CI, and needs AnySubscripts in the local Maven repository.
+Give `Reactive` a background scope, not the composition's, so expressions never compute on the main thread. Like the playground, it is a separate build, not part of CI.
 
 ## Performance
 

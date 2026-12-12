@@ -1,0 +1,66 @@
+{
+  "{returns}": {
+    "array_slice": {
+      "of": {
+        "{returns}": {
+          "array_sort": {
+            "array": {
+              "{returns}": {
+                "array_filter": {
+                  "array": {
+                    "{returns}": {
+                      "from": [
+                        "derived",
+                        "entitled"
+                      ]
+                    }
+                  },
+                  "predicate": {
+                    "{returns}": {
+                      "comparison": {
+                        "less": {
+                          "first_operand": {
+                            "{returns}": {
+                              "seconds": {
+                                "from": {
+                                  "{returns}": {
+                                    "item": [
+                                      "released"
+                                    ]
+                                  }
+                                },
+                                "to": {
+                                  "{returns}": {
+                                    "from": [
+                                      "config",
+                                      "now"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "second_operand": 2592000
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "predicates": [
+              {
+                "key_path": [
+                  "released"
+                ],
+                "order": "descending"
+              }
+            ]
+          }
+        }
+      },
+      "to": 20
+    }
+  },
+  "default": []
+}
