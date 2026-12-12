@@ -1,0 +1,45 @@
+plugins {
+    kotlin("multiplatform") version "2.0.20"
+    `maven-publish`
+}
+
+group = "io.github.ghosalmartin"
+version = "0.1.0-SNAPSHOT"
+
+repositories {
+    mavenCentral()
+}
+
+kotlin {
+    explicitApi()
+    jvmToolchain(17)
+
+    jvm()
+    iosArm64()
+    iosSimulatorArm64()
+    macosArm64()
+
+    compilerOptions {
+        // ComputeException is an expect class, so that the JVM can skip its stack trace.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            api("org.jetbrains.kotlinx:kotlinx-datetime:0.6.1")
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
+    }
+}
+
+publishing {
+    publications.withType<MavenPublication> {
+        pom {
+            name.set("Spellbook")
+            description.set("Logic carried in data: evaluate {returns} expressions over untyped trees, on every Kotlin platform.")
+            url.set("https://github.com/ghosalmartin/Spellbook")
+        }
+    }
+}
