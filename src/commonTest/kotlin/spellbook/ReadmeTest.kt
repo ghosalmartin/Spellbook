@@ -25,4 +25,24 @@ internal class ReadmeTest {
 
         assertEquals("Hello, Ada", compute.compute(mapOf("{returns}" to mapOf("greet" to mapOf("name" to "Ada")))))
     }
+
+    @Test
+    fun text() {
+        fun text(spec: Map<String, Any?>) = Compute().compute(returns("text", spec + ("locale" to "en-GB")))
+        val date = "2026-12-12T14:30:00Z"
+
+        assertEquals("£100", text(mapOf("price" to mapOf("amount" to 100, "currency" to "GBP", "trim_zero_cents" to true))))
+        assertEquals("£100.50", text(mapOf("price" to mapOf("amount" to 100.5, "currency" to "GBP"))))
+        assertEquals("GBP\u00a01,234.50", text(mapOf("price" to mapOf("amount" to 1234.5, "currency" to "GBP", "format" to "iso"))))
+        assertEquals("(£5.00)", text(mapOf("price" to mapOf("amount" to -5, "currency" to "GBP", "format" to "accounting"))))
+        assertEquals("12 December 2026", text(mapOf("date" to mapOf("date" to date, "date_style" to "long", "time_zone" to "Europe/London"))))
+        assertEquals("12 Dec 2026 23:30", text(mapOf("date" to mapOf("date" to date, "pattern" to "d MMM yyyy HH:mm", "time_zone" to "Asia/Tokyo"))))
+        assertEquals("12\u2009–\u200914 Dec 2026", text(mapOf("interval" to mapOf("from" to "2026-12-12T10:00:00Z", "to" to "2026-12-14T10:00:00Z", "time_zone" to "Europe/London"))))
+        assertEquals("1h 5m", text(mapOf("duration" to mapOf("seconds" to 3900))))
+        assertEquals("1:05:00", text(mapOf("duration" to mapOf("seconds" to 3900, "style" to "positional"))))
+        assertEquals("25.6%", text(mapOf("number" to mapOf("number" to 0.256, "style" to "percent", "fraction_digits" to mapOf("minimum" to 1)))))
+        assertEquals("3.14", text(mapOf("number" to mapOf("number" to 3.14159, "significant_digits" to mapOf("maximum" to 3)))))
+        assertEquals("23rd", text(mapOf("number" to mapOf("number" to 23, "style" to "ordinal"))))
+        assertEquals("Ada, Grace and Hedy", text(mapOf("join" to mapOf("array" to listOf("Ada", "Grace", "Hedy"), "last_separator" to " and "))))
+    }
 }

@@ -44,6 +44,9 @@ internal class SchemaTest {
         valid(returns("map", mapOf("src" to mapOf("a" to 1), "copy" to listOf(mapOf("value" to returns("item", listOf("a")), "to" to listOf("b", 0))))))
         valid(returns("date", mapOf("from" to mapOf("iso" to "2024-01-01T00:00:00Z"))))
         valid(returns("number", mapOf("from" to mapOf("floor" to 1.5))))
+        valid(returns("text", mapOf("price" to mapOf("amount" to 100, "currency" to "GBP", "trim_zero_cents" to true), "locale" to "en-GB")))
+        valid(returns("text", mapOf("interval" to mapOf("from" to "2026-12-12T00:00:00Z", "to" to 1_797_206_400, "time_zone" to "Europe/London"))))
+        valid(returns("text", mapOf("number" to mapOf("number" to returns("count", mapOf("of" to listOf(1))), "significant_digits" to mapOf("maximum" to 3)))))
     }
 
     @Test
@@ -57,6 +60,9 @@ internal class SchemaTest {
         invalid(returns("array_sort", mapOf("array" to listOf(1), "predicates" to listOf(mapOf("order" to "up")))))
         invalid(returns("array_group", mapOf("array" to listOf(1), "into" to mapOf("counts" to listOf(1)), "by" to mapOf("value" to 1))))
         invalid(returns("yes", mapOf("if" to listOf(returns("nope", null)))))
+        invalid(returns("text", mapOf("price" to mapOf("amount" to 1, "currency" to "GBP"), "date" to mapOf("date" to 0))))
+        invalid(returns("text", mapOf("price" to mapOf("amount" to 1))))
+        invalid(returns("text", mapOf("duration" to mapOf("seconds" to 1, "style" to "long"))))
     }
 
     @Test
@@ -67,6 +73,7 @@ internal class SchemaTest {
         invalid(returns("array_slice", mapOf("of" to emptyList<Any?>())))
         invalid(returns("either", emptyList<Any?>()))
         invalid(returns("item", listOf("a", -1)))
+        invalid(returns("text", mapOf("number" to mapOf("number" to 1, "fraction_digits" to mapOf("maximum" to 21)))))
         // An expression in their place is checked when it runs instead.
         valid(returns("array_group", mapOf("array" to listOf(1), "into" to mapOf("counts" to returns("this", mapOf("value" to listOf(0)))))))
         valid(returns("array_subscript", mapOf("index" to returns("count", mapOf("of" to listOf(1))), "of" to listOf(1, 2))))

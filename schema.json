@@ -1118,6 +1118,567 @@
               "required": ["from", "to"],
               "additionalProperties": false
             },
+            "text": {
+              "description": "Display text: a `price`, `date`, `interval`, `duration` or `number` written for a locale, or strings joined with `join`.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "price": {
+                      "description": "A price in a currency.",
+                      "type": "object",
+                      "properties": {
+                        "amount": {
+                          "description": "The amount, in the currency's main unit, such as pounds.",
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "currency": {
+                          "description": "An ISO 4217 currency code, such as GBP.",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "format": {
+                          "description": "How to show the currency: standard, by its symbol (£100.50); iso, by its code (GBP 100.50); plural, by its name (100.50 British pounds); or accounting, by its symbol with a negative amount in brackets ((£100.50)). Standard if absent.",
+                          "anyOf": [
+                            {
+                              "enum": ["standard", "iso", "plural", "accounting"]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "trim_zero_cents": {
+                          "description": "Leave out the fraction of a whole amount, so that £100.00 is £100.",
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false
+                    },
+                    "locale": {
+                      "description": "A BCP 47 language tag, such as en-GB; the device's locale if absent.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["price"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "description": "A date, its time, or both.",
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "description": "The date.",
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "type": "number"
+                                }
+                              ]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "date_style": {
+                          "description": "How much of the date to show; medium if neither style is given, otherwise none.",
+                          "anyOf": [
+                            {
+                              "enum": ["none", "short", "medium", "long", "full"]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "time_style": {
+                          "description": "How much of the time to show; none if absent.",
+                          "anyOf": [
+                            {
+                              "enum": ["none", "short", "medium", "long", "full"]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "pattern": {
+                          "description": "A Unicode date pattern, such as d MMM yyyy, instead of styles.",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "time_zone": {
+                          "description": "An IANA time zone, such as Europe/London; the device's if absent.",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["date"],
+                      "additionalProperties": false
+                    },
+                    "locale": {
+                      "description": "A BCP 47 language tag, such as en-GB; the device's locale if absent.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["date"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "interval": {
+                      "description": "The span between two dates, with what they share written once, as in 12 – 14 Dec 2026.",
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "description": "The first date.",
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "type": "number"
+                                }
+                              ]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "to": {
+                          "description": "The last date.",
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                {
+                                  "type": "number"
+                                }
+                              ]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "date_style": {
+                          "description": "How much of each date to show; medium if neither style is given, otherwise none.",
+                          "anyOf": [
+                            {
+                              "enum": ["none", "short", "medium", "long", "full"]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "time_style": {
+                          "description": "How much of each time to show; none if absent.",
+                          "anyOf": [
+                            {
+                              "enum": ["none", "short", "medium", "long", "full"]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "time_zone": {
+                          "description": "An IANA time zone, such as Europe/London; the device's if absent.",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["from", "to"],
+                      "additionalProperties": false
+                    },
+                    "locale": {
+                      "description": "A BCP 47 language tag, such as en-GB; the device's locale if absent.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["interval"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "duration": {
+                      "description": "A length of time.",
+                      "type": "object",
+                      "properties": {
+                        "seconds": {
+                          "description": "How long, in seconds; not negative.",
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "style": {
+                          "description": "positional (1:05:00), abbreviated (1h 5m), short (1 hr, 5 min) or full (1 hour, 5 minutes); abbreviated if absent.",
+                          "anyOf": [
+                            {
+                              "enum": ["positional", "abbreviated", "short", "full"]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "units": {
+                          "description": "The units to use; days, hours, minutes and seconds if absent.",
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "enum": ["days", "hours", "minutes", "seconds"]
+                                  },
+                                  {
+                                    "$ref": "#/$defs/expression"
+                                  }
+                                ]
+                              },
+                              "minItems": 1
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["seconds"],
+                      "additionalProperties": false
+                    },
+                    "locale": {
+                      "description": "A BCP 47 language tag, such as en-GB; the device's locale if absent.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["duration"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "description": "A number.",
+                      "type": "object",
+                      "properties": {
+                        "number": {
+                          "description": "The number.",
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "style": {
+                          "description": "decimal (1,234.5), percent (25% for 0.25), scientific (1.2345E3), spell_out (one thousand two hundred thirty-four) or ordinal (1st); decimal if absent.",
+                          "anyOf": [
+                            {
+                              "enum": ["decimal", "percent", "scientific", "spell_out", "ordinal"]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "significant_digits": {
+                          "description": "How many significant digits to show, instead of fraction digits.",
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minimum": {
+                                  "description": "The fewest significant digits to show.",
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 20
+                                    },
+                                    {
+                                      "$ref": "#/$defs/expression"
+                                    }
+                                  ]
+                                },
+                                "maximum": {
+                                  "description": "The most significant digits to show, rounding the rest.",
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 20
+                                    },
+                                    {
+                                      "$ref": "#/$defs/expression"
+                                    }
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "fraction_digits": {
+                          "description": "How many digits to show after the decimal point.",
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "minimum": {
+                                  "description": "The fewest digits after the decimal point to show.",
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 20
+                                    },
+                                    {
+                                      "$ref": "#/$defs/expression"
+                                    }
+                                  ]
+                                },
+                                "maximum": {
+                                  "description": "The most digits after the decimal point to show, rounding the rest.",
+                                  "anyOf": [
+                                    {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 20
+                                    },
+                                    {
+                                      "$ref": "#/$defs/expression"
+                                    }
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "rounding": {
+                          "description": "How to round digits that aren't shown; half_even if absent.",
+                          "anyOf": [
+                            {
+                              "enum": ["ceiling", "floor", "down", "up", "half_even", "half_down", "half_up"]
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "increment": {
+                          "description": "Round to a multiple of this, such as 0.05.",
+                          "anyOf": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "grouping": {
+                          "description": "Whether to group thousands, as in 1,234; the locale's habit if absent.",
+                          "anyOf": [
+                            {
+                              "type": "boolean"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["number"],
+                      "additionalProperties": false
+                    },
+                    "locale": {
+                      "description": "A BCP 47 language tag, such as en-GB; the device's locale if absent.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["number"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "join": {
+                      "description": "Strings joined, the same in every locale.",
+                      "type": "object",
+                      "properties": {
+                        "array": {
+                          "description": "The strings to join.",
+                          "anyOf": [
+                            {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "$ref": "#/$defs/expression"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "separator": {
+                          "description": "What goes between them; \", \" if absent.",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        },
+                        "last_separator": {
+                          "description": "What goes between the last two instead, such as \" and \"; the separator if absent.",
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "$ref": "#/$defs/expression"
+                            }
+                          ]
+                        }
+                      },
+                      "required": ["array"],
+                      "additionalProperties": false
+                    },
+                    "locale": {
+                      "description": "A BCP 47 language tag, such as en-GB; the device's locale if absent.",
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "$ref": "#/$defs/expression"
+                        }
+                      ]
+                    }
+                  },
+                  "required": ["join"],
+                  "additionalProperties": false
+                }
+              ]
+            },
             "this": {
               "description": "Its `value`, or a failure if its `condition` is false, so that `either` moves on.",
               "type": "object",

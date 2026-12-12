@@ -272,6 +272,73 @@ The number of seconds `from` one date `to` another.
 | `from` | date | yes | yes | The earlier date. |
 | `to` | date | yes | yes | The later date. |
 
+### `text`
+
+Display text: a `price`, `date`, `interval`, `duration` or `number` written for a locale, or strings joined with `join`.
+
+One of:
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `price` | {amount, currency, format?, trim_zero_cents?} | yes | no | A price in a currency. |
+| `price.amount` | number | yes | yes | The amount, in the currency's main unit, such as pounds. |
+| `price.currency` | string | yes | yes | An ISO 4217 currency code, such as GBP. |
+| `price.format` | `standard` or `iso` or `plural` or `accounting` | no | yes | How to show the currency: standard, by its symbol (£100.50); iso, by its code (GBP 100.50); plural, by its name (100.50 British pounds); or accounting, by its symbol with a negative amount in brackets ((£100.50)). Standard if absent. |
+| `price.trim_zero_cents` | boolean | no | yes | Leave out the fraction of a whole amount, so that £100.00 is £100. |
+| `locale` | string | no | yes | A BCP 47 language tag, such as en-GB; the device's locale if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `date` | {date, date_style?, time_style?, pattern?, time_zone?} | yes | no | A date, its time, or both. |
+| `date.date` | date | yes | yes | The date. |
+| `date.date_style` | `none` or `short` or `medium` or `long` or `full` | no | yes | How much of the date to show; medium if neither style is given, otherwise none. |
+| `date.time_style` | `none` or `short` or `medium` or `long` or `full` | no | yes | How much of the time to show; none if absent. |
+| `date.pattern` | string | no | yes | A Unicode date pattern, such as d MMM yyyy, instead of styles. |
+| `date.time_zone` | string | no | yes | An IANA time zone, such as Europe/London; the device's if absent. |
+| `locale` | string | no | yes | A BCP 47 language tag, such as en-GB; the device's locale if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `interval` | {from, to, date_style?, time_style?, time_zone?} | yes | no | The span between two dates, with what they share written once, as in 12 – 14 Dec 2026. |
+| `interval.from` | date | yes | yes | The first date. |
+| `interval.to` | date | yes | yes | The last date. |
+| `interval.date_style` | `none` or `short` or `medium` or `long` or `full` | no | yes | How much of each date to show; medium if neither style is given, otherwise none. |
+| `interval.time_style` | `none` or `short` or `medium` or `long` or `full` | no | yes | How much of each time to show; none if absent. |
+| `interval.time_zone` | string | no | yes | An IANA time zone, such as Europe/London; the device's if absent. |
+| `locale` | string | no | yes | A BCP 47 language tag, such as en-GB; the device's locale if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `duration` | {seconds, style?, units?} | yes | no | A length of time. |
+| `duration.seconds` | number | yes | yes | How long, in seconds; not negative. |
+| `duration.style` | `positional` or `abbreviated` or `short` or `full` | no | yes | positional (1:05:00), abbreviated (1h 5m), short (1 hr, 5 min) or full (1 hour, 5 minutes); abbreviated if absent. |
+| `duration.units` | list of `days` or `hours` or `minutes` or `seconds`, at least 1 | no | yes | The units to use; days, hours, minutes and seconds if absent. |
+| `locale` | string | no | yes | A BCP 47 language tag, such as en-GB; the device's locale if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `number` | {number, style?, significant_digits?, fraction_digits?, rounding?, increment?, grouping?} | yes | no | A number. |
+| `number.number` | number | yes | yes | The number. |
+| `number.style` | `decimal` or `percent` or `scientific` or `spell_out` or `ordinal` | no | yes | decimal (1,234.5), percent (25% for 0.25), scientific (1.2345E3), spell_out (one thousand two hundred thirty-four) or ordinal (1st); decimal if absent. |
+| `number.significant_digits` | {minimum?, maximum?} | no | yes | How many significant digits to show, instead of fraction digits. |
+| `number.significant_digits.minimum` | integer from 1 to 20 | no | yes | The fewest significant digits to show. |
+| `number.significant_digits.maximum` | integer from 1 to 20 | no | yes | The most significant digits to show, rounding the rest. |
+| `number.fraction_digits` | {minimum?, maximum?} | no | yes | How many digits to show after the decimal point. |
+| `number.fraction_digits.minimum` | integer from 0 to 20 | no | yes | The fewest digits after the decimal point to show. |
+| `number.fraction_digits.maximum` | integer from 0 to 20 | no | yes | The most digits after the decimal point to show, rounding the rest. |
+| `number.rounding` | `ceiling` or `floor` or `down` or `up` or `half_even` or `half_down` or `half_up` | no | yes | How to round digits that aren't shown; half_even if absent. |
+| `number.increment` | number | no | yes | Round to a multiple of this, such as 0.05. |
+| `number.grouping` | boolean | no | yes | Whether to group thousands, as in 1,234; the locale's habit if absent. |
+| `locale` | string | no | yes | A BCP 47 language tag, such as en-GB; the device's locale if absent. |
+
+| Field | Type | Required | Expression | Description |
+|---|---|---|---|---|
+| `join` | {array, separator?, last_separator?} | yes | no | Strings joined, the same in every locale. |
+| `join.array` | list of string | yes | yes | The strings to join. |
+| `join.separator` | string | no | yes | What goes between them; ", " if absent. |
+| `join.last_separator` | string | no | yes | What goes between the last two instead, such as " and "; the separator if absent. |
+| `locale` | string | no | yes | A BCP 47 language tag, such as en-GB; the device's locale if absent. |
+
 ### `this`
 
 Its `value`, or a failure if its `condition` is false, so that `either` moves on.
@@ -303,7 +370,40 @@ Read fields by name, as `string(spec, "name")` does, so that a failure says whic
 
 A keyword whose value hasn't arrived yet, such as data still on its way, calls `loading("what")`. A `default` applies, so content can show a placeholder, but `exists`, `count` and `either` don't decide anything on a value that is loading: they pass it on, and the caller sees `ComputeException.loading`, so it knows to compute again once the value arrives.
 
-Evaluation is synchronous and pure, and a `Compute` can be shared between threads. Reading a store, with `from`, is in [Reactive](#reactive). Keywords that fetch (`each`, `http`), need a vocabulary (`language`, `dynamic`) or depend on the platform (`as`, `text`) are not here yet.
+Evaluation is synchronous and pure, and a `Compute` can be shared between threads. Reading a store, with `from`, is in [Reactive](#reactive). Keywords that fetch (`each`, `http`), need a vocabulary (`language`, `dynamic`) or depend on the platform (`as`) are not here yet.
+
+## Text
+
+`text` turns values into what people read: a price, date, interval, duration or number, written for a locale by the platform's own formatters, or a list of strings joined. Each spec names one kind of text, with an optional `locale` (a BCP 47 tag such as `en-GB`; the device's if absent) beside it:
+
+```json
+{"{returns}": {"text": {"price": {"amount": 100, "currency": "GBP", "trim_zero_cents": true}, "locale": "en-GB"}}, "default": ""}
+```
+
+| Spec | Gives |
+|---|---|
+| `{"price": {"amount": 100.5, "currency": "GBP"}}` | £100.50 |
+| `{"price": {"amount": 1234.5, "currency": "GBP", "format": "iso"}}` | GBP 1,234.50 |
+| `{"price": {"amount": -5, "currency": "GBP", "format": "accounting"}}` | (£5.00) |
+| `{"date": {"date": "2026-12-12T14:30:00Z", "date_style": "long"}}` | 12 December 2026 |
+| `{"date": {"date": "2026-12-12T14:30:00Z", "pattern": "d MMM yyyy HH:mm", "time_zone": "Asia/Tokyo"}}` | 12 Dec 2026 23:30 |
+| `{"interval": {"from": "2026-12-12T10:00:00Z", "to": "2026-12-14T10:00:00Z"}}` | 12 – 14 Dec 2026 |
+| `{"duration": {"seconds": 3900}}` | 1h 5m |
+| `{"duration": {"seconds": 3900, "style": "positional"}}` | 1:05:00 |
+| `{"number": {"number": 0.256, "style": "percent", "fraction_digits": {"minimum": 1}}}` | 25.6% |
+| `{"number": {"number": 3.14159, "significant_digits": {"maximum": 3}}}` | 3.14 |
+| `{"number": {"number": 23, "style": "ordinal"}}` | 23rd |
+| `{"join": {"array": ["Ada", "Grace", "Hedy"], "last_separator": " and "}}` | Ada, Grace and Hedy |
+
+(The examples are in `en-GB`, in London.) Dates are written in a `time_zone`, an IANA name such as `Europe/London`, or the device's. A date has a `date_style` and a `time_style`, each `none`, `short`, `medium`, `long` or `full`, or a Unicode `pattern` instead. Numbers round `half_even` unless told otherwise, and `increment` rounds to a multiple, such as 0.05. `join` is plain joining, the same in every locale.
+
+An unknown currency, time zone or style, a malformed locale, a negative duration or an ordinal of a fraction fails, so the `default` applies. Formatters are made once for each set of settings and kept.
+
+The JVM and Apple's platforms agree on most text, but not all of it, since each writes it as its own platform does:
+
+- On Apple's platforms, `text` uses NSNumberFormatter, NSDateFormatter, NSDateIntervalFormatter and NSDateComponentsFormatter, in every language they know.
+- On the JVM, it uses java.text and java.time. The JDK has no interval, duration, spelt-out or ordinal formatter, so Spellbook writes those itself: durations, spelt-out numbers and ordinals are in English whatever the locale, and intervals write what two dates share once only for styles with a month name (medium and long), joining the rest in full. A `plural` price uses the currency's display name, which the JDK doesn't make plural (100.50 British Pound).
+- Small differences remain where the platforms' locale data differ, such as how a date is joined to its time (12 Dec 2026, 14:30 on the JVM, 12 Dec 2026 at 14:30 on Apple's platforms) or which yen sign Japanese uses. Patterns are Unicode date patterns, and letters beyond the common ones (`y`, `M`, `L`, `d`, `E`, `a`, `h`, `H`, `m`, `s`, `z`) may differ; the JVM fails on a letter it doesn't know, where Apple's platforms write it as they see fit.
 
 ## Reactive
 

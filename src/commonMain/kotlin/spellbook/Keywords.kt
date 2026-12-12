@@ -616,6 +616,12 @@ public object Keywords {
         to.secondsSinceEpoch() - from.secondsSinceEpoch()
     }
 
+    /**
+     * `text`: a price, date, interval, duration or number as display text, written for a `locale` (the device's if
+     * absent) by the platform's formatters, or strings joined.
+     */
+    public val text: Keyword = keyword(Text.signature) { spec -> with(Text) { compute(spec) } }
+
     public val standard: Map<String, Keyword> = mapOf(
         "any" to any,
         "array_filter" to arrayFilter,
@@ -637,6 +643,7 @@ public object Keywords {
         "number" to number,
         "object" to `object`,
         "seconds" to seconds,
+        "text" to text,
         "this" to `this`,
         "yes" to yes,
     )
