@@ -64,6 +64,59 @@ public object Keywords {
         }
     }
 
+    /** `any`: whether any of a list of conditions is true. */
+    public val any: Keyword = keyword(
+        Signature(
+            "True when any of its conditions is true, reading them in order and stopping at the first that is.",
+            Shape.ListOf(Shape.Bool),
+            computed = true,
+        ),
+    ) { spec ->
+        val conditions = elements(spec)
+        // A condition that is loading doesn't decide anything: a later one that is true decides the answer anyway.
+        val waiting = Waiting()
+        for (i in conditions.indices) {
+            val condition = attempt(conditions[i]) { toBool(it) }
+            if (condition === Failed) {
+                evaluation.within(i)
+                if (waiting.note(evaluation)) continue
+                return@keyword Failed
+            }
+            if (condition == true) return@keyword true
+        }
+        waiting.failure(evaluation) ?: false
+    }
+
+    /** `object`: a map whose values are computed. */
+    public val `object`: Keyword = keyword(
+        Signature(
+            "A map with each of its values computed, so that a map can hold expressions. Values are computed one level deep: nest `object` for more.",
+            Shape.MapOf(Shape.Anything),
+        ),
+    ) { spec ->
+        val fields = spec.asMap() ?: return@keyword failed { "Expected a map but got ${spec.describe()}" }
+        val out = LinkedHashMap<String, Any?>(fields.size + fields.size / 3 + 1)
+        val waiting = Waiting()
+        for ((name, value) in fields) {
+            val computed = attempt(value)
+            if (computed === Failed) {
+                evaluation.within(name)
+                if (waiting.note(evaluation)) continue
+                return@keyword Failed
+            }
+            out[name] = computed
+        }
+        waiting.failure(evaluation) ?: out
+    }
+
+    /** `list`: a list whose elements are computed. */
+    public val list: Keyword = keyword(
+        Signature(
+            "A list with each of its elements computed, so that a list can hold expressions.",
+            Shape.ListOf(Shape.Anything),
+        ),
+    ) { spec -> list(spec) }
+
     /** `this`: its `value`, unless its `condition` is false, which is a failure (so `either` moves on). */
     public val `this`: Keyword = keyword(
         Signature("Its `value`, or a failure if its `condition` is false, so that `either` moves on.", thisShape),
@@ -163,12 +216,28 @@ public object Keywords {
     /** `item`: the value at a key path in the current element. */
     public val item: Keyword = keyword(
         Signature(
-            "The value at a key path in the current element, inside `array_filter`, `array_map`, `array_group` or `map`.",
-            Shape.keyPath(computed = false),
+            "The value at a key path in the current element, inside `array_filter`, `array_map`, `array_group` or `map`. A key may be an expression.",
+            Shape.keyPath(),
         ),
     ) { spec ->
         if (!hasElement) return@keyword failed { "No current element to read ${spec.describe()} from" }
-        val path = spec as? List<*> ?: return@keyword failed { "Expected a key path but got ${spec.describe()}" }
+        var path = spec as? List<*> ?: return@keyword failed { "Expected a key path but got ${spec.describe()}" }
+        // Keys written out are used as they are; only a path with an expression in it costs a copy.
+        if (path.any { it.isExpression() }) {
+            val keys = ArrayList<Any?>(path.size)
+            val waiting = Waiting()
+            for (i in path.indices) {
+                val key = attempt(path[i])
+                if (key === Failed) {
+                    evaluation.within(i)
+                    if (waiting.note(evaluation)) continue
+                    return@keyword Failed
+                }
+                keys += key
+            }
+            waiting.failure(evaluation)?.let { return@keyword it }
+            path = keys
+        }
         val value = element.lookup(path)
         if (value === Missing) failed { element.whyMissing(path) } else value
     }
@@ -345,6 +414,7 @@ public object Keywords {
                     Shape.ListOf(
                         Shape.Fields(
                             optional("key_path", Shape.keyPath(computed = false), "Where to find the sort key in each element; the element itself if absent.", computed = false),
+                            optional("value", Shape.Anything, "The sort key, computed for each element with it as `item`, instead of a key path."),
                             required("order", order, "The direction.", computed = false),
                         ),
                         computed = false,
@@ -361,16 +431,33 @@ public object Keywords {
             val list = predicates as? List<*> ?: fail { "Expected a list but got ${predicates.describe()}" }
             list.mapIndexed { i, predicate ->
                 within(i) {
+                    if (predicate.has("key_path") && predicate.has("value")) fail("Expected a key_path or a value, not both")
                     val path = if (predicate.has("key_path")) field(predicate, "key_path") { it as? List<*> ?: fail { "Expected a key path but got ${it.describe()}" } } else null
-                    path to field(predicate, "order") { order(it) }
+                    SortBy(path, predicate.has("value"), predicate, field(predicate, "order") { order(it) })
                 }
             }
         }
-        // Each element's keys are read once, not on every comparison.
-        val keys = array.map { element -> predicates.map { (path, _) -> element.keyAt(path) } }
+        // Each element's keys are read once, not on every comparison. A computed key that fails sorts last, as a
+        // missing one does; one that is loading is noted, and the rest are still computed, to find what they wait for.
+        val waiting = Waiting()
+        val keys = array.mapIndexed { i, element ->
+            predicates.mapIndexed { p, by ->
+                if (!by.computed) element.keyAt(by.path) else {
+                    val key = with(element = element).attempt(by.spec, "value")
+                    if (key !== Failed) key else {
+                        evaluation.within(p)
+                        evaluation.within("predicates")
+                        evaluation.within(i)
+                        waiting.note(evaluation)
+                        Missing
+                    }
+                }
+            }
+        }
+        waiting.failure(evaluation)?.let { return@keyword it }
         array.indices.sortedWith { i, j ->
             for (p in predicates.indices) {
-                val order = inOrder(keys[i][p], keys[j][p], predicates[p].second)
+                val order = inOrder(keys[i][p], keys[j][p], predicates[p].descending)
                 if (order != 0) return@sortedWith order
             }
             0
@@ -527,6 +614,7 @@ public object Keywords {
     }
 
     public val standard: Map<String, Keyword> = mapOf(
+        "any" to any,
         "array_filter" to arrayFilter,
         "array_group" to arrayGroup,
         "array_map" to arrayMap,
@@ -541,8 +629,10 @@ public object Keywords {
         "error" to error,
         "exists" to exists,
         "item" to item,
+        "list" to list,
         "map" to map,
         "number" to number,
+        "object" to `object`,
         "seconds" to seconds,
         "this" to `this`,
         "yes" to yes,
@@ -697,6 +787,9 @@ private class Owned(private val context: Context) {
         else -> setting(child, path, i, value)
     }
 }
+
+/** One predicate of `array_sort`: a key path, or a value computed for each element, and the direction. */
+private class SortBy(val path: List<*>?, val computed: Boolean, val spec: Any?, val descending: Boolean)
 
 /** A sort key: the value at [path], or [Missing] when there is none. */
 private fun Any?.keyAt(path: List<*>?): Any? = if (path == null) this else lookup(path)

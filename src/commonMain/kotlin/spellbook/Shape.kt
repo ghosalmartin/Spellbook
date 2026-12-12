@@ -33,6 +33,9 @@ public sealed class Shape {
      */
     public data class ListOf(val element: Shape, val computed: Boolean = true, val minItems: Int = 0) : Shape()
 
+    /** A map with any keys, whose values are [element]; each may be an expression when [computed] is true. */
+    public data class MapOf(val element: Shape, val computed: Boolean = true) : Shape()
+
     /** A map with named [fields] and no others. */
     public data class Fields(val fields: List<Field>) : Shape() {
         public constructor(vararg fields: Field) : this(fields.toList())

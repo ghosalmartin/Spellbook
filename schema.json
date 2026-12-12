@@ -25,6 +25,27 @@
           "minProperties": 1,
           "maxProperties": 1,
           "properties": {
+            "any": {
+              "description": "True when any of its conditions is true, reading them in order and stopping at the first that is.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "$ref": "#/$defs/expression"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "$ref": "#/$defs/expression"
+                }
+              ]
+            },
             "array_filter": {
               "description": "The elements of `array` for which `predicate` is true. Inside the predicate, `item` reads the element.",
               "type": "object",
@@ -419,6 +440,10 @@
                             }
                           ]
                         }
+                      },
+                      "value": {
+                        "description": "The sort key, computed for each element with it as `item`, instead of a key path.",
+                        "$ref": "#/$defs/value"
                       },
                       "order": {
                         "description": "The direction.",
@@ -830,16 +855,37 @@
               "additionalProperties": false
             },
             "item": {
-              "description": "The value at a key path in the current element, inside `array_filter`, `array_map`, `array_group` or `map`.",
+              "description": "The value at a key path in the current element, inside `array_filter`, `array_map`, `array_group` or `map`. A key may be an expression.",
               "type": "array",
               "items": {
-                "oneOf": [
+                "anyOf": [
                   {
-                    "type": "string"
+                    "oneOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    ]
                   },
                   {
-                    "type": "integer",
-                    "minimum": 0
+                    "$ref": "#/$defs/expression"
+                  }
+                ]
+              }
+            },
+            "list": {
+              "description": "A list with each of its elements computed, so that a list can hold expressions.",
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/value"
+                  },
+                  {
+                    "$ref": "#/$defs/expression"
                   }
                 ]
               }
@@ -984,6 +1030,13 @@
               },
               "required": ["from"],
               "additionalProperties": false
+            },
+            "object": {
+              "description": "A map with each of its values computed, so that a map can hold expressions. Values are computed one level deep: nest `object` for more.",
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/value"
+              }
             },
             "seconds": {
               "description": "The number of seconds `from` one date `to` another.",

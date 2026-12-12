@@ -44,6 +44,12 @@ The schema checks that every expression names a known keyword and has the fields
 
 <!-- keywords -->
 
+### `any`
+
+True when any of its conditions is true, reading them in order and stopping at the first that is.
+
+Spec: list of boolean, or an expression.
+
 ### `array_filter`
 
 The elements of `array` for which `predicate` is true. Inside the predicate, `item` reads the element.
@@ -105,8 +111,9 @@ The elements of `array` sorted by each predicate in turn, keeping the order of t
 | Field | Type | Required | Expression | Description |
 |---|---|---|---|---|
 | `array` | list of any | yes | yes | The elements to sort. |
-| `predicates` | list of {key_path?, order} | no | no | What to sort by, most significant first. |
+| `predicates` | list of {key_path?, value?, order} | no | no | What to sort by, most significant first. |
 | `predicates[].key_path` | key path | no | no | Where to find the sort key in each element; the element itself if absent. |
+| `predicates[].value` | any | no | yes | The sort key, computed for each element with it as `item`, instead of a key path. |
 | `predicates[].order` | `ascending` or `descending` | yes | no | The direction. |
 
 ### `array_subscript`
@@ -210,9 +217,15 @@ Whether its `value` computes without failing.
 
 ### `item`
 
-The value at a key path in the current element, inside `array_filter`, `array_map`, `array_group` or `map`.
+The value at a key path in the current element, inside `array_filter`, `array_map`, `array_group` or `map`. A key may be an expression.
 
 Spec: key path.
+
+### `list`
+
+A list with each of its elements computed, so that a list can hold expressions.
+
+Spec: list of any.
 
 ### `map`
 
@@ -236,6 +249,12 @@ The `abs`, `ceil` or `floor` of a number. Integers stay integers.
 | `from.abs` | number | yes | yes | The number. |
 | `from.ceil` | number | yes | yes | The number. |
 | `from.floor` | number | yes | yes | The number. |
+
+### `object`
+
+A map with each of its values computed, so that a map can hold expressions. Values are computed one level deep: nest `object` for more.
+
+Spec: map of any.
 
 ### `seconds`
 

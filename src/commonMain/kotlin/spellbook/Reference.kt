@@ -71,5 +71,6 @@ public object Reference {
             if (option is Shape.Fields) "{" + option.fields.joinToString(", ") { it.name } + "}" else type(option)
         }
         is Shape.Fields -> "{" + shape.fields.joinToString(", ") { if (it.required) it.name else "${it.name}?" } + "}"
+        is Shape.MapOf -> "map of ${type(shape.element)}"
     }
 }

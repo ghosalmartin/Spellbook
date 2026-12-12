@@ -79,6 +79,10 @@ public object Schema {
             if (shape.minItems > 0) put("minItems", shape.minItems)
         }
         is Shape.OneOf -> mapOf("oneOf" to shape.options.map { shape(it) })
+        is Shape.MapOf -> mapOf(
+            "type" to "object",
+            "additionalProperties" to shape(shape.element).let { if (shape.computed && shape.element != Shape.Anything) computed(it) else it },
+        )
         is Shape.Fields -> buildMap {
             put("type", "object")
             put("properties", shape.fields.associate { field ->
