@@ -94,6 +94,21 @@ public expect abstract class StacklessException(message: String?, cause: Throwab
 /** How deeply expressions may nest before evaluation gives up, rather than overflowing the stack. */
 public const val MAX_DEPTH: Int = 256
 
+/** The longest regular expression `comparison`'s `matching` and `string`'s `replace` compile. */
+internal const val MAX_REGEX_LENGTH: Int = 1_000
+
+/**
+ * The longest string a regular expression is matched against. Matching recurses, on some patterns once for every
+ * character, so a long string can overflow the stack, and backtracking can take time out of all proportion to it.
+ */
+internal const val MAX_REGEX_INPUT: Int = 10_000
+
+/**
+ * Whether this is the platform's error for an overflowing stack, which a keyword's boundary turns into a failure so
+ * that its `default` applies, rather than letting it escape every `catch (e: Exception)` above.
+ */
+internal expect fun Throwable.isStackOverflow(): Boolean
+
 /** A failure kept, to fail with again later or to read: where it happened, why, and whether it is loading. */
 internal class Snapshot(
     val reason: String?,
@@ -256,6 +271,16 @@ public class Context internal constructor(
 
     /** [pattern] compiled once per evaluation. */
     public fun regex(pattern: String): Regex = evaluation.regex(pattern)
+
+    /**
+     * [pattern] compiled once per evaluation, to match against [input], failing if either is longer than the most
+     * allowed, [MAX_REGEX_LENGTH] and [MAX_REGEX_INPUT].
+     */
+    internal fun regex(pattern: String, input: String): Regex {
+        if (pattern.length > MAX_REGEX_LENGTH) fail { "Expected a regular expression of at most $MAX_REGEX_LENGTH characters but got ${pattern.length}" }
+        if (input.length > MAX_REGEX_INPUT) fail { "Expected a string of at most $MAX_REGEX_INPUT characters to match but got ${input.length}" }
+        return evaluation.regex(pattern)
+    }
 
     // Failing and recovering.
 
@@ -460,6 +485,11 @@ public class Context internal constructor(
             Failed
         } catch (e: Exception) {
             evaluation.failedBecause(e)
+        } catch (e: Throwable) {
+            // A keyword that overflows the stack, such as a regular expression that recurses too deeply, fails like
+            // any other, so that its default applies; the stack has unwound to here by now. Anything else goes on.
+            if (!e.isStackOverflow()) throw e
+            evaluation.failed("Ran out of stack computing $name", null, e)
         } finally {
             evaluation.depth--
         }

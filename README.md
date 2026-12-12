@@ -137,7 +137,7 @@ The lists in `together` interleaved, one element of each per group, up to the sh
 
 ### `comparison`
 
-Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `containing`, `starting` or `ending` (the first contains, starts with or ends with the second, ignoring case), `greater` or `less`.
+Compares two operands: `equal`, `matching` (the second, a regular expression of at most 1,000 characters, matches part of the first, of at most 10,000), `containing`, `starting` or `ending` (the first contains, starts with or ends with the second, ignoring case), `greater` or `less`.
 
 One of:
 
@@ -471,7 +471,7 @@ One of:
 |---|---|---|---|---|
 | `replace` | {of, pattern, with?, regex?} | yes | yes | A string with every match of a pattern replaced. |
 | `replace.of` | string | yes | yes | The string. |
-| `replace.pattern` | string | yes | yes | What to replace: text as it is, or a regular expression when `regex` is true. |
+| `replace.pattern` | string | yes | yes | What to replace: text as it is, or a regular expression when `regex` is true, of at most 1,000 characters, in a string of at most 10,000. |
 | `replace.with` | string | no | yes | What to put in its place, in which $1 is a regular expression's first group; nothing if absent. |
 | `replace.regex` | boolean | no | yes | Whether the pattern is a regular expression; false if absent. |
 
@@ -479,14 +479,14 @@ One of:
 |---|---|---|---|---|
 | `pad_start` | {of, length, with?} | yes | yes | A string padded at the start to a length. |
 | `pad_start.of` | string | yes | yes | The string. |
-| `pad_start.length` | integer ≥ 0 | yes | yes | The length to pad to; a string already as long is left as it is. |
+| `pad_start.length` | integer from 0 to 10000 | yes | yes | The length to pad to; a string already as long is left as it is. |
 | `pad_start.with` | string | no | yes | What to pad with, repeated and cut to fit; a space if absent. |
 
 | Field | Type | Required | Expression | Description |
 |---|---|---|---|---|
 | `pad_end` | {of, length, with?} | yes | yes | A string padded at the end to a length. |
 | `pad_end.of` | string | yes | yes | The string. |
-| `pad_end.length` | integer ≥ 0 | yes | yes | The length to pad to; a string already as long is left as it is. |
+| `pad_end.length` | integer from 0 to 10000 | yes | yes | The length to pad to; a string already as long is left as it is. |
 | `pad_end.with` | string | no | yes | What to pad with, repeated and cut to fit; a space if absent. |
 
 | Field | Type | Required | Expression | Description |
@@ -677,7 +677,7 @@ The JVM and Apple's platforms agree on most text, but not all of it, since each 
 
 Integers in give an integer out when the answer is whole: 6 divided by 3 is 2, but 7 divided by 2 is 3.5. A number with a fraction gives a fraction, as `number` does, except that `round` to no places gives an integer. An integer too big for a `Long` becomes a `Double` rather than overflowing.
 
-`round` rounds the number as written in decimal, so 1.005 to two places is 1.01, though the double nearest 1.005 is a little less. It rounds halves away from zero (`half_up`) unless given a `rounding`, as people round by hand; `text`, which follows the platforms' formatters, rounds `half_even`. `modulo`'s answer has the divisor's sign, so it counts round a cycle: -1 modulo 3 is 2.
+`round` rounds the number as written in decimal, so 1.005 to two places is 1.01, though the double nearest 1.005 is a little less. It rounds halves away from zero (`half_up`) unless given a `rounding`, as people round by hand; `text`, which follows the platforms' formatters, rounds `half_even`. `modulo`'s answer has the divisor's sign, so it counts round a cycle: -1 modulo 3 is 2, and is never the divisor itself, even for a tiny number of the other sign that would round to it.
 
 Dividing by zero, a number that isn't one, an answer that isn't finite (such as 10 to the power 400), the `average`, `min` or `max` of nothing, and an element without a number at the key path all fail, so the `default` applies.
 
@@ -712,7 +712,7 @@ Dividing by zero, a number that isn't one, an answer that isn't finite (such as 
 
 Numbers, booleans, dates and null join into a string as plain text, in `concat` and `template` alike: a whole number without a trailing .0, a fraction without an exponent, true or false, a date in ISO 8601, and null as nothing. A list or map has no plain text, so it fails. A placeholder in a `template` is a name in `values`, or a key path into one with dots, as in `{user.name}` or `{scores.0}`; a placeholder without a value fails, and `{{` and `}}` write braces. Each value may be an expression, and only those the template uses are computed.
 
-`replace` replaces text as it is, unless `regex` is true. `to_number` reads a number written plainly, such as 42, -1.5 or 2e3, and fails on anything else, such as 1,000, so its `default` applies. `from_number` writes a number plainly with exactly `places` digits after the point, rounding `half_up` as `math.round` does; `text` writes numbers for a locale. Positions in `slice` and lengths in padding count UTF-16 code units, as `count` does. Whether a string starts or ends with another is a `comparison`: `starting` and `ending`, which ignore case as `containing` does.
+`replace` replaces text as it is, unless `regex` is true; a regular expression may be at most 1,000 characters, in a string of at most 10,000. `to_number` reads a number written plainly, such as 42, -1.5 or 2e3, and fails on anything else, such as 1,000, so its `default` applies. `from_number` writes a number plainly with exactly `places` digits after the point, rounding `half_up` as `math.round` does; `text` writes numbers for a locale. Positions in `slice` and lengths in padding count UTF-16 code units, as `count` does, and padding makes at most 10,000 of them. Whether a string starts or ends with another is a `comparison`: `starting` and `ending`, which ignore case as `containing` does.
 
 ## Dates
 
@@ -922,7 +922,7 @@ Failing is ordinary control flow (`either` tries branches, `default` replaces fa
 
 Run `BENCHMARK=true ./gradlew jvmTest --tests '*ComputeBenchmark*'` to measure on the JVM. On a Mac, `./gradlew linkBenchReleaseTestMacosArm64`, then `BENCHMARK=true build/bin/macosArm64/benchReleaseTest/bench.kexe --ktest_filter='*Benchmark*'` measures an optimised native build; the debug build that `macosArm64Test` runs is several times slower.
 
-Expressions nest at most 256 deep (`MAX_DEPTH`), and a key path may index at most 10,000 past the end of a list, so that bad content fails rather than exhausting the stack or memory.
+Expressions nest at most 256 deep (`MAX_DEPTH`), a key path may index at most 10,000 past the end of a list, a regular expression (in `comparison`'s `matching` and `string`'s `replace`) may be at most 1,000 characters and match a string of at most 10,000, and `pad_start` and `pad_end` make strings of at most 10,000, so that bad content fails rather than exhausting the stack or memory. A keyword that overflows the stack anyway fails, so its `default` applies, on the JVM; native platforms can't catch it, which is what the limits are for. The limits don't stop a regular expression that backtracks badly, such as `(a+)+b`, from taking a long time, so content from untrusted hands shouldn't choose patterns.
 
 ## Errors
 

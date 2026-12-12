@@ -1,6 +1,7 @@
 package spellbook
 
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 class ComparisonTest {
 
@@ -9,6 +10,22 @@ class ComparisonTest {
         // {app.user.profile.name.first} replaced by its mocked value.
         val comparison = returns("comparison", mapOf("equal" to mapOf("second_operand" to "Dorothy", "first_operand" to "Dorothy")))
         assertJson(true, compute(comparison))
+    }
+
+    @Test
+    fun `matching a regular expression or string past the most fails so the default applies`() {
+        fun matching(first: String, second: String) =
+            compute(returns("comparison", mapOf("matching" to mapOf("first_operand" to first, "second_operand" to second)), default = "–"))
+        assertJson(true, matching("a".repeat(MAX_REGEX_INPUT), "a$"))
+        assertJson("–", matching("a".repeat(MAX_REGEX_INPUT + 1), "a$"))
+        assertJson("–", matching("a", "a".repeat(MAX_REGEX_LENGTH + 1)))
+    }
+
+    @Test
+    fun `a regular expression that recurses for every character of the longest string gives an answer or its default`() {
+        // Native platforms can't catch an overflowing stack, so this checks that the limit is low enough there.
+        val answer = compute(returns("comparison", mapOf("matching" to mapOf("first_operand" to "ab".repeat(MAX_REGEX_INPUT / 2), "second_operand" to "^(a|b)*$")), default = "–"))
+        assertTrue(answer == true || answer == "–", "$answer")
     }
 
     @Test

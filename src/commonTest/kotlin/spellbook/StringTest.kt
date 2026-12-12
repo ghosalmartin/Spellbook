@@ -131,6 +131,24 @@ class StringTest {
     }
 
     @Test
+    fun `pad to a length past the most fails rather than run out of memory`() {
+        assertEquals(Strings.MAX_PAD, (string("pad_start", mapOf("of" to "", "length" to Strings.MAX_PAD)) as String).length)
+        val e = fails("pad_end", mapOf("of" to "a", "length" to Int.MAX_VALUE))
+        assertEquals(listOf("string", "pad_end", "length"), e.path)
+        assertEquals("–", compute(returns("string", mapOf("pad_start" to mapOf("of" to "a", "length" to Strings.MAX_PAD + 1)), default = "–")))
+    }
+
+    @Test
+    fun `a regular expression or string to replace in past the most fails`() {
+        val long = "a".repeat(MAX_REGEX_INPUT + 1)
+        fails("replace", mapOf("of" to long, "pattern" to "a", "regex" to true))
+        fails("replace", mapOf("of" to "a", "pattern" to "a".repeat(MAX_REGEX_LENGTH + 1), "regex" to true))
+        assertEquals("b".repeat(MAX_REGEX_INPUT), string("replace", mapOf("of" to "a".repeat(MAX_REGEX_INPUT), "pattern" to "a", "with" to "b", "regex" to true)))
+        // Plain text has no such limit.
+        assertEquals("b".repeat(MAX_REGEX_INPUT + 1), string("replace", mapOf("of" to long, "pattern" to "a", "with" to "b")))
+    }
+
+    @Test
     fun `url encode and decode`() {
         assertEquals("a%20b%26c%3Dd%2Fe~_.-", string("url_encode", "a b&c=d/e~_.-"))
         assertEquals("caf%C3%A9%20%F0%9F%98%80", string("url_encode", "café 😀"))

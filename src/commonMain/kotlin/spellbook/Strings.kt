@@ -10,6 +10,9 @@ import kotlin.uuid.Uuid
  */
 internal object Strings {
 
+    /** The longest string `pad_start` and `pad_end` make. */
+    const val MAX_PAD: Int = 10_000
+
     private fun option(name: String, shape: Shape, description: String, vararg more: Field) =
         Shape.Fields(listOf(required(name, shape, description)) + more)
 
@@ -21,7 +24,7 @@ internal object Strings {
         name,
         Shape.Fields(
             of,
-            required("length", Shape.Integer(minimum = 0), "The length to pad to; a string already as long is left as it is."),
+            required("length", Shape.Integer(minimum = 0, maximum = MAX_PAD.toLong()), "The length to pad to; a string already as long is left as it is."),
             optional("with", Shape.Text, "What to pad with, repeated and cut to fit; a space if absent."),
         ),
         "A string padded at the $side to a length.",
@@ -58,7 +61,7 @@ internal object Strings {
                 "replace",
                 Shape.Fields(
                     of,
-                    required("pattern", Shape.Text, "What to replace: text as it is, or a regular expression when `regex` is true."),
+                    required("pattern", Shape.Text, "What to replace: text as it is, or a regular expression when `regex` is true, of at most 1,000 characters, in a string of at most 10,000."),
                     optional("with", Shape.Text, "What to put in its place, in which $1 is a regular expression's first group; nothing if absent."),
                     optional("regex", Shape.Bool, "Whether the pattern is a regular expression; false if absent."),
                 ),
@@ -121,7 +124,7 @@ internal object Strings {
             val with = if (spec.has("with")) string(spec, "with") else ""
             if (bool(spec, "regex", false)) {
                 // A bad regular expression, or a $ in the replacement naming no group, throws, which fails the expression.
-                within("pattern") { regex(pattern) }.replace(of, with)
+                within("pattern") { regex(pattern, of) }.replace(of, with)
             } else {
                 if (pattern.isEmpty()) within("pattern") { fail("Expected a pattern but got an empty string") }
                 of.replace(pattern, with)
@@ -130,7 +133,8 @@ internal object Strings {
         "pad_start", "pad_end" -> {
             val of = string(spec, "of")
             val length = int(spec, "length")
-            if (length < 0) within("length") { fail { "Expected a length of at least 0 but got $length" } }
+            // A length past the most would ask for a string too big for memory, which no catch can recover from.
+            if (length !in 0..MAX_PAD) within("length") { fail { "Expected a length from 0 to $MAX_PAD but got $length" } }
             val with = if (spec.has("with")) string(spec, "with") else " "
             if (with.isEmpty()) within("with") { fail("Expected something to pad with but got an empty string") }
             if (of.length >= length) of else {

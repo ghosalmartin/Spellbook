@@ -234,7 +234,10 @@ private fun Context.divided(a: Number, b: Number): Number {
 private fun Context.modulo(a: Number, b: Number): Number {
     if (b.toDouble() == 0.0) fail { "Cannot take $a modulo zero" }
     if (a.bothIntegral(b)) return a.toLong().mod(b.toLong())
-    return a.toDouble().mod(b.toDouble())
+    // A tiny dividend of the other sign, such as -1e-20 modulo 3, rounds to the divisor itself, which is outside the
+    // cycle: it is 0 there.
+    val answer = a.toDouble().mod(b.toDouble())
+    return if (answer == b.toDouble()) 0.0 else answer
 }
 
 private fun Context.power(base: Number, exponent: Number): Number {

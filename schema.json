@@ -561,7 +561,7 @@
               "additionalProperties": false
             },
             "comparison": {
-              "description": "Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `containing`, `starting` or `ending` (the first contains, starts with or ends with the second, ignoring case), `greater` or `less`.",
+              "description": "Compares two operands: `equal`, `matching` (the second, a regular expression of at most 1,000 characters, matches part of the first, of at most 10,000), `containing`, `starting` or `ending` (the first contains, starts with or ends with the second, ignoring case), `greater` or `less`.",
               "oneOf": [
                 {
                   "type": "object",
@@ -2731,7 +2731,7 @@
                               ]
                             },
                             "pattern": {
-                              "description": "What to replace: text as it is, or a regular expression when `regex` is true.",
+                              "description": "What to replace: text as it is, or a regular expression when `regex` is true, of at most 1,000 characters, in a string of at most 10,000.",
                               "anyOf": [
                                 {
                                   "type": "string"
@@ -2801,7 +2801,8 @@
                               "anyOf": [
                                 {
                                   "type": "integer",
-                                  "minimum": 0
+                                  "minimum": 0,
+                                  "maximum": 10000
                                 },
                                 {
                                   "$ref": "#/$defs/expression"
@@ -2857,7 +2858,8 @@
                               "anyOf": [
                                 {
                                   "type": "integer",
-                                  "minimum": 0
+                                  "minimum": 0,
+                                  "maximum": 10000
                                 },
                                 {
                                   "$ref": "#/$defs/expression"

@@ -64,6 +64,12 @@ class MathTest {
     }
 
     @Test
+    fun `modulo of a tiny number of the other sign stays inside the cycle`() {
+        assertEquals(0.0, math("modulo", listOf(-1e-20, 3)))
+        assertEquals(0.0, math("modulo", listOf(1e-20, -3)))
+    }
+
+    @Test
     fun `power`() {
         assertEquals(1024, math("power", listOf(2, 10)))
         assertIs<Long>(math("power", listOf(2, 40)))

@@ -252,7 +252,7 @@ public object Keywords {
      */
     public val comparison: Keyword = keyword(
         Signature(
-            "Compares two operands: `equal`, `matching` (the second, a regular expression, matches part of the first), `containing`, `starting` or `ending` (the first contains, starts with or ends with the second, ignoring case), `greater` or `less`.",
+            "Compares two operands: `equal`, `matching` (the second, a regular expression of at most 1,000 characters, matches part of the first, of at most 10,000), `containing`, `starting` or `ending` (the first contains, starts with or ends with the second, ignoring case), `greater` or `less`.",
             Shape.OneOf(listOf("equal", "matching", "containing", "starting", "ending", "greater", "less").map { op ->
                 Shape.Fields(required(op, operands, "The operands to compare.", computed = false))
             }),
@@ -276,7 +276,7 @@ public object Keywords {
             "matching" ->
                 if (left !is String || right !is String) failed { "Matching needs two strings but got ${left.describe()} and ${right.describe()}" }
                 // A bad regular expression throws, which is rare enough to leave as a throw.
-                else within(operation) { regex(right).containsMatchIn(left) }
+                else within(operation) { regex(right, left).containsMatchIn(left) }
             "containing" ->
                 if (left !is String || right !is String) failed { "Containing needs two strings but got ${left.describe()} and ${right.describe()}" }
                 else left.contains(right, ignoreCase = true)
