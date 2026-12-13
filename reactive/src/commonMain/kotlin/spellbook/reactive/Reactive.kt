@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import spellbook.Compute
 import spellbook.ComputeException
@@ -159,13 +161,13 @@ public class Reactive(
      * Streams what [expression] computes to: once when collected, then whenever it changes. Updates that arrive
      * together are computed together, once. A collector that falls behind gets the latest value.
      */
-    public fun stream(expression: Any?): Flow<Computed> = streaming(Root(expression, NoElement))
+    public fun stream(expression: Any?): Flow<Computed> = streaming(expression, NoElement)
 
     /**
      * Streams what [expression] computes to with [element] as the current element, for `item` to read: what an
      * action does with the component it was tapped on, say.
      */
-    public fun stream(expression: Any?, element: Any?): Flow<Computed> = streaming(Root(expression, element))
+    public fun stream(expression: Any?, element: Any?): Flow<Computed> = streaming(expression, element)
 
     /**
      * Sends [message] on every socket to [url] that expressions read, such as for an action that content runs: text as
@@ -184,7 +186,9 @@ public class Reactive(
         return sent.await()
     }
 
-    private fun streaming(root: Root): Flow<Computed> = flow {
+    /** Each collection is a stream of its own, so a flow can be collected again, and by more than one collector. */
+    private fun streaming(expression: Any?, element: Any?): Flow<Computed> = flow {
+        val root = Root(expression, element)
         started.start()
         try {
             inbox.send(Message.Watch(root))
@@ -352,10 +356,12 @@ public class Reactive(
 
         private val engine = Compute(keywords + (FROM to from) + (HTTP to httpKeyword) + (SOCKET to socketKeyword))
 
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
         suspend fun run() {
             try {
                 while (true) {
-                    val first = if (open) withTimeoutOrNull(settle) { inbox.receive() } ?: Message.Expired(window) else inbox.receive()
+                    // A select, not a timeout around receive, which can lose a message received as the time runs out.
+                    val first = if (open) select { inbox.onReceive { it }; onTimeout(settle) { Message.Expired(window) } } else inbox.receive()
                     batch++
                     handle(first)
                     while (true) handle(inbox.tryReceive().getOrNull() ?: break)
@@ -431,8 +437,9 @@ public class Reactive(
                     for (feed in subscriptions.values + fetches.values + sockets.values) if (feed.pending) {
                         feed.givenUp = true
                         pending--
-                        // Which remote routes there are is decided now: none, until some arrive.
-                        if (feed is Subscription && feed.route == remotes) {
+                        // Which remote routes there are is decided now: none, until some arrive. And a route asked
+                        // whether it holds an expression doesn't, until something arrives there.
+                        if (feed is Subscription && (feed.route == remotes || feed.readers.any { it is Probe })) {
                             feed.changedAt = batch
                             stale(feed)
                         }
@@ -549,7 +556,8 @@ public class Reactive(
         }
 
         private fun computeProbe(node: Probe): Result = when (val delivery = depend(subscription(node.route)).delivery) {
-            null -> Result.Waiting("Waiting for ${node.route}")
+            // A source that gives nothing for this route has nothing there, and so no expression.
+            null -> if (subscriptions[node.route]?.givenUp == true) Result.Ok(false) else Result.Waiting("Waiting for ${node.route}")
             is Delivery.Raw -> Result.Ok(delivery.value.isExpression())
             is Delivery.Ended -> Result.Ok(false)
         }
@@ -608,10 +616,9 @@ public class Reactive(
             Subscription(route).also { subscription ->
                 pending++
                 // Started at once, here, so that a value the store already holds is in the inbox before this batch
-                // ends and is computed without waiting for another turn; and unconfined, so that what the store
-                // delivers later goes straight to the inbox from wherever the store delivers it, without a thread
-                // of its own in between. All it does there is send.
-                subscription.job = scope.launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+                // ends and is computed without waiting for another turn. After that it runs on the scope's dispatcher,
+                // so a slow source, or one being cancelled, holds up only itself, never the graph or the canceller.
+                subscription.job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
                     val ended = try {
                         source.stream(route).collect { inbox.send(Message.Deliver(subscription, Delivery.Raw(it))) }
                         Delivery.Ended(null)
@@ -784,8 +791,9 @@ public class Reactive(
             val listening = frozen(spec) { with(SocketSpec) { listening(spec) } }
             val socket = depend(sockets[listening.connecting] ?: open(listening.connecting, client))
             computing.lastOrNull()?.let { reader -> socket.sends.getOrPut(reader) { LinkedHashSet() } += listening.sends }
-            // Published as it is asked for, so that what it sends on opening is already there.
-            socket.publish()
+            // Added as it is asked for, so that what it sends on opening is already there; never taken away while the
+            // reader computes, when what it asked for before is still being asked for again, or it would be sent again.
+            socket.wanted.value.let { wanted -> if (!wanted.containsAll(listening.sends)) socket.wanted.value = (wanted + listening.sends).distinct() }
             val accumulate = listening.accumulate
             if (accumulate != null && accumulate > socket.keep) socket.keep = accumulate
             return when (val delivery = socket.delivery) {

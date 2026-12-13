@@ -751,7 +751,7 @@ reactive.stream(mapOf("{returns}" to mapOf("yes" to mapOf("if" to listOf(
 ))))).collect { computed -> /* Value(true), Value(false), Loading(…) or Failed(…) */ }
 ```
 
-A `Source` is anything that streams the value at a route; the line above adapts an AnySubscripts `Store` or `Pond`. Its flow is collected where it emits, without a thread of its own, and a value it has already is computed in the same turn, so keep heavy work in a source on a dispatcher of its own, with `flowOn`.
+A `Source` is anything that streams the value at a route; the line above adapts an AnySubscripts `Store` or `Pond`. A value it has already is computed in the same turn, since its flow is collected at once, up to where it first waits, so keep heavy work before its first value on a dispatcher of its own, with `flowOn`.
 
 - **Dependencies are found, not declared.** Each evaluation records the routes `from` read, and the stream listens to exactly those. When one changes it computes again; if it then reads different routes, because an `either` took another branch, it stops listening to the ones it left. Conditions that `yes` and `either` never reach aren't read, so aren't listened to.
 - **Loading is not failing.** A route that hasn't had a value yet is loading: a `default` shows meanwhile, `exists`, `count` and `either` wait rather than decide, and with no `default` the stream says `Loading`. A route whose value is null has nothing there, which is a failure, so `exists` is false.

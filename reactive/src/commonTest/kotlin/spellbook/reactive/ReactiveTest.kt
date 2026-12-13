@@ -1,5 +1,7 @@
 package spellbook.reactive
 
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -408,5 +410,41 @@ class ReactiveTest {
         val reactive = Reactive(store, scope = scope)
         assertEquals(emptyList(), reactive.stream(from("n")).toList())
         assertFalse(reactive.send("wss://live.test/x", "hi"))
+    }
+
+    @Test
+    fun `a stream can be collected again and by two collectors at once`() = runTest {
+        store["user", "tier"] = "gold"
+        val flow = Reactive(store, scope = backgroundScope).stream(from("user", "tier"))
+        val first = mutableListOf<Computed>()
+        val job = backgroundScope.launch { flow.toList(first) }
+        settle()
+        job.cancel()
+        settle()
+
+        val again = mutableListOf<Computed>()
+        val other = mutableListOf<Computed>()
+        backgroundScope.launch { flow.toList(again) }
+        backgroundScope.launch { flow.toList(other) }
+        settle()
+        update { this["user", "tier"] = "silver" }
+
+        assertEquals<List<Computed>>(listOf(Computed.Value("gold")), first)
+        assertEquals<List<Computed>>(listOf(Computed.Value("gold"), Computed.Value("silver")), again)
+        assertEquals<List<Computed>>(listOf(Computed.Value("gold"), Computed.Value("silver")), other)
+    }
+
+    @Test
+    fun `a route below others that a store gives nothing for is read where expressions may be`() = runTest {
+        // A store of keys and values, which has nothing at the routes above a key.
+        val flat = object : Source {
+            override fun stream(route: Route): Flow<Any?> =
+                flow { if (route == listOf("content", "home", "title")) emit("Hello"); awaitCancellation() }
+        }
+        val out = mutableListOf<Computed>()
+        backgroundScope.launch { Reactive(flat, expressionsAt = { true }, scope = backgroundScope).stream(from("content", "home", "title")).toList(out) }
+        settle()
+
+        assertEquals(Computed.Value("Hello"), out.last())
     }
 }
