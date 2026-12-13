@@ -363,12 +363,13 @@ public object Keywords {
             // What doesn't depend on the element (the list of copies, and key paths written out in full) is read
             // once, rather than once per element.
             val plan = plan(spec.field("copy"))
+            val owned = Owned(this)
             val waiting = Waiting()
             array = array.mapIndexed { i, element ->
                 val into = if (intoSelf) element else emptyMap<String, Any?>()
                 try {
                     within(i) {
-                        with(element = element).field(spec, "copy") { if (plan != null) copying(plan, into) else copying(it, into) }
+                        with(element = element).field(spec, "copy") { if (plan != null) copying(plan, into, owned) else copying(it, into) }
                     }
                 } catch (e: Unwind) {
                     // Carries on past an element that is loading, as array_filter does.
@@ -762,7 +763,24 @@ private fun Context.copying(copies: Any?, into: Any?): Any? {
 }
 
 /** A copy whose key path, when written out in full, is read once for every element; otherwise [path] is null. */
-private class Copy(val spec: Map<String, Any?>, val path: List<Any?>?)
+private class Copy(val spec: Map<String, Any?>, val path: List<Any?>?) {
+    /** Whether it has a `value`, and what it is, read once rather than once per element. */
+    val hasValue = "value" in spec
+    val value = spec["value"]
+
+    /** Whether the value is written out as it is, rather than computed. */
+    val literal = hasValue && !value.isExpression()
+
+    /**
+     * The key path, when the value is `item` with keys written out and nothing else: the commonest value, read
+     * straight from the element. Anything it can't find goes the long way, for the failure to say why.
+     */
+    val itemPath: List<*>? = (value as? Map<*, *>)?.takeIf { it.size == 1 }?.get(Compute.RETURNS)?.let { it as? Map<*, *> }
+        ?.takeIf { it.size == 1 }?.get("item")?.let { it as? List<*> }?.takeIf { path -> path.none { it.isExpression() } }
+
+    /** The key, when the path is one key of a map: the commonest copy, which writes straight into the result. */
+    val key = path?.singleOrNull() as? String
+}
 
 /** The copies of `array_map`, read ahead of the elements, or null when the list itself is an expression. */
 private fun Context.plan(copies: Any?): List<Copy>? {
@@ -778,15 +796,28 @@ private fun Context.plan(copies: Any?): List<Copy>? {
 private fun Any?.isExpression(): Boolean = this is Map<*, *> && Compute.RETURNS in this
 
 /** [copying] with copies read ahead by [plan]. */
-private fun Context.copying(plan: List<Copy>, into: Any?): Any? {
-    val owned = Owned(this)
+private fun Context.copying(plan: List<Copy>, into: Any?, owned: Owned = Owned(this)): Any? {
+    owned.reset(this)
     var dst = into
     val waiting = Waiting()
     for (i in plan.indices) {
         val copy = plan[i]
         try {
             within(i) {
-                val value = value(copy.spec, "value")
+                val value = when {
+                    copy.literal -> copy.value
+                    copy.itemPath != null && hasElement && engine.keywords["item"] === Keywords.item ->
+                        element.lookup(copy.itemPath).takeUnless { it === Missing } ?: within("value") { attempt(copy.value).orThrow() }
+                    copy.hasValue -> within("value") { attempt(copy.value).orThrow() }
+                    else -> value(copy.spec, "value")
+                }
+                val key = copy.key
+                val written = if (key != null) owned.mapped(dst) else null
+                if (written != null) {
+                    // A map this made, and one key: what setting would do, without walking a path.
+                    written[key!!] = value
+                    return@within
+                }
                 val path = copy.path ?: list(copy.spec, "to")
                 dst = if (path.isEmpty()) value else owned.setting(dst, path, 0, value)
             }
@@ -803,15 +834,30 @@ private fun Context.copying(plan: List<Copy>, into: Any?): Any? {
 internal const val MAX_PADDING: Int = 10_000
 
 /** The containers one `copying` created, which it may therefore mutate. Few enough to search by identity. */
-private class Owned(private val context: Context) {
+private class Owned(private var context: Context) {
     private val containers = ArrayList<Any>(4)
 
-    private fun mine(c: Any?) = c != null && containers.any { it === c }
+    /** Ready for another `copying`, which owns none of what this one made. */
+    fun reset(context: Context) {
+        this.context = context
+        containers.clear()
+    }
+
+    private fun mine(c: Any?): Boolean {
+        if (c == null) return false
+        for (i in containers.indices) if (containers[i] === c) return true
+        return false
+    }
+
+    /** [target] as a map to write into, when it is one this made; otherwise null. */
+    @Suppress("UNCHECKED_CAST")
+    fun mapped(target: Any?): MutableMap<String, Any?>? = if (target is MutableMap<*, *> && mine(target)) target as MutableMap<String, Any?> else null
 
     private fun map(from: Map<*, *>?): MutableMap<String, Any?> {
         @Suppress("UNCHECKED_CAST")
         if (mine(from)) return from as MutableMap<String, Any?>
-        val map = LinkedHashMap<String, Any?>((from?.size ?: 0) + 2)
+        // Room for a few more keys than it starts with, so that the copies that follow don't make it grow.
+        val map = LinkedHashMap<String, Any?>(((from?.size ?: 0) + 4) * 4 / 3 + 1)
         from?.forEach { (k, v) -> map[k as String] = v }
         containers += map
         return map

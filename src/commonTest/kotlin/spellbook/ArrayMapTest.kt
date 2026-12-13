@@ -5,6 +5,7 @@ package spellbook
 // Not covered yet: copy with formatted numbers (needs text)
 
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 
 class ArrayMapTest {
 
@@ -142,5 +143,32 @@ class ArrayMapTest {
         ))
         assertJson(listOf(mapOf("v" to "a", "at" to 0), mapOf("v" to "b", "at" to 1), mapOf("v" to 3, "at" to 2)), compute(value))
         assertJson(listOf(1, 2), compute(returns("array_map", mapOf("over" to listOf(1, 2), "index_to" to "at"))))
+    }
+
+    @Test
+    fun `copies of one key, of a literal or of an item, write as any copy does and fail as one does`() {
+        val rows = listOf(mapOf("name" to "a", "nothing" to null), mapOf("name" to "b", "nothing" to null))
+        val copy = { value: Any?, to: List<Any?> -> mapOf("value" to value, "to" to to) }
+        val value = returns("array_map", mapOf("over" to rows, "copy" to listOf(
+            copy("x", listOf("literal")), copy(item(listOf("name")), listOf("name")), copy(item(listOf("nothing")), listOf("nothing")),
+            copy(mapOf("kept" to true), listOf("map")), copy(item(listOf("name")), listOf("deep", "name")),
+        )))
+        assertJson(listOf(
+            mapOf("literal" to "x", "name" to "a", "nothing" to null, "map" to mapOf("kept" to true), "deep" to mapOf("name" to "a")),
+            mapOf("literal" to "x", "name" to "b", "nothing" to null, "map" to mapOf("kept" to true), "deep" to mapOf("name" to "b")),
+        ), compute(value))
+        val missing = assertFailsWith<ComputeException> {
+            compute(returns("array_map", mapOf("over" to rows, "copy" to listOf(copy(item(listOf("absent")), listOf("name"))))))
+        }
+        assertJson(listOf("array_map", 0, "copy", 0, "value", "item"), missing.path)
+        assertJson(listOf(mapOf("name" to "fallback")), compute(returns("array_map", mapOf("over" to rows.take(1), "copy" to listOf(
+            copy(returns("item", listOf("absent"), "fallback"), listOf("name")))))))
+    }
+
+    @Test
+    fun `an app's own item keyword is used in copies too`() {
+        val own = Compute(Compute.standard + ("item" to keyword(Signature("Always 7", Shape.Anything)) { 7 }))
+        assertJson(listOf(mapOf("n" to 7)), own.compute(returns("array_map", mapOf("over" to listOf(mapOf("n" to 1)),
+            "copy" to listOf(mapOf("value" to item(listOf("n")), "to" to listOf("n")))))))
     }
 }
