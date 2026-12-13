@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -606,7 +607,11 @@ public class Reactive(
         private fun subscription(route: Route): Subscription = subscriptions.getOrPut(route) {
             Subscription(route).also { subscription ->
                 pending++
-                subscription.job = scope.launch {
+                // Started at once, here, so that a value the store already holds is in the inbox before this batch
+                // ends and is computed without waiting for another turn; and unconfined, so that what the store
+                // delivers later goes straight to the inbox from wherever the store delivers it, without a thread
+                // of its own in between. All it does there is send.
+                subscription.job = scope.launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
                     val ended = try {
                         source.stream(route).collect { inbox.send(Message.Deliver(subscription, Delivery.Raw(it))) }
                         Delivery.Ended(null)
