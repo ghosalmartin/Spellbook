@@ -115,6 +115,16 @@ class ReviewFixTest {
     }
 
     @Test
+    fun `the same list is equal to itself without comparing its elements`() {
+        var compared = 0
+        val element = object { override fun equals(other: Any?): Boolean { compared++; return other === this }; override fun hashCode() = 0 }
+        val list = List(1000) { element }
+        assertTrue(jsonEquals(list, list))
+        assertEquals(0, compared)
+        assertTrue(jsonEquals(listOf(mapOf("a" to 1)), listOf(mapOf("a" to 1.0))), "a copy is still compared by what it holds")
+    }
+
+    @Test
     fun `an integer shape's bounds must be in order`() {
         assertFailsWith<IllegalArgumentException> { Shape.Integer(minimum = 2, maximum = 1) }
     }
