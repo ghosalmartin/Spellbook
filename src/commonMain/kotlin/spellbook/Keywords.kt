@@ -806,7 +806,7 @@ private fun Context.copying(plan: List<Copy>, into: Any?, owned: Owned = Owned(t
             within(i) {
                 val value = when {
                     copy.literal -> copy.value
-                    copy.itemPath != null && hasElement && engine.keywords["item"] === Keywords.item ->
+                    copy.itemPath != null && hasElement && engine.keywords["item"] === Keywords.item && evaluation.depth < MAX_DEPTH ->
                         element.lookup(copy.itemPath).takeUnless { it === Missing } ?: within("value") { attempt(copy.value).orThrow() }
                     copy.hasValue -> within("value") { attempt(copy.value).orThrow() }
                     else -> value(copy.spec, "value")

@@ -5,6 +5,7 @@ package spellbook
 // Not covered yet: copy with formatted numbers (needs text)
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 class ArrayMapTest {
@@ -170,5 +171,18 @@ class ArrayMapTest {
         val own = Compute(Compute.standard + ("item" to keyword(Signature("Always 7", Shape.Anything)) { 7 }))
         assertJson(listOf(mapOf("n" to 7)), own.compute(returns("array_map", mapOf("over" to listOf(mapOf("n" to 1)),
             "copy" to listOf(mapOf("value" to item(listOf("n")), "to" to listOf("n")))))))
+    }
+
+    @Test
+    fun `a copy of an item nests as deep as any other expression`() {
+        // The array_map is as deep as an expression may be, so the item it copies is one too deep.
+        val nested = { over: List<Any?> ->
+            var expression: Any? = returns("array_map", mapOf("over" to over, "copy" to listOf(mapOf("value" to item(listOf("n")), "to" to listOf("n")))))
+            repeat(MAX_DEPTH - 1) { expression = returns("list", listOf(expression)) }
+            expression
+        }
+        val present = assertFailsWith<ComputeException> { compute(nested(listOf(mapOf("n" to 1)))) }
+        val absent = assertFailsWith<ComputeException> { compute(nested(listOf(mapOf("n" to null)))) }
+        assertEquals(absent.message, present.message)
     }
 }
