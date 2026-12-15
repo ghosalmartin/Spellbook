@@ -297,6 +297,12 @@ A list with each of its elements computed, so that a list can hold expressions.
 
 Spec: list of any.
 
+### `literal`
+
+Its spec as it is, not computed, so that an expression inside it is kept as data, to compute later.
+
+Spec: any.
+
 ### `map`
 
 `src` (or `dst`) with computed values copied in at key paths. Inside, `item` reads from `src`.

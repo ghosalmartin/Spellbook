@@ -108,6 +108,13 @@ internal class SchemaTest {
     }
 
     @Test
+    fun `an expression kept by literal is still checked`() {
+        valid(returns("literal", returns("item", emptyList<Any>())))
+        valid(returns("literal", mapOf("to" to returns("math", mapOf("add" to listOf(1, 2))))))
+        invalid(returns("literal", returns("shout", "hi")))
+    }
+
+    @Test
     fun `defaults are values`() {
         invalid(returns("yes", emptyMap<String, Any?>(), default = returns("nope", null)))
     }

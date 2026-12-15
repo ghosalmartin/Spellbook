@@ -187,6 +187,14 @@ public object Keywords {
         if (attempt(spec, "value") !== Failed) true else if (failedLoading()) Failed else false
     }
 
+    /**
+     * `literal`: its spec, as it is, not computed. An expression inside it is kept as data, to be stored, passed on
+     * and computed later, somewhere else.
+     */
+    public val literal: Keyword = keyword(
+        Signature("Its spec as it is, not computed, so that an expression inside it is kept as data, to compute later.", Shape.Anything),
+    ) { spec -> spec }
+
     /** `count`: the number of elements, entries or characters `of` has, or 0 when it is missing or fails. */
     public val count: Keyword = keyword(
         Signature(
@@ -691,6 +699,7 @@ public object Keywords {
         "exists" to exists,
         "item" to item,
         "list" to list,
+        "literal" to literal,
         "map" to map,
         "math" to math,
         "number" to number,

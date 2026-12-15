@@ -1513,6 +1513,10 @@
                 ]
               }
             },
+            "literal": {
+              "description": "Its spec as it is, not computed, so that an expression inside it is kept as data, to compute later.",
+              "$ref": "#/$defs/value"
+            },
             "map": {
               "description": "`src` (or `dst`) with computed values copied in at key paths. Inside, `item` reads from `src`.",
               "type": "object",
