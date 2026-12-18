@@ -8,7 +8,7 @@ class LiteralTest {
     private val dragged = returns("item", emptyList<Any>())
 
     @Test
-    fun `an expression inside is kept, not computed`() {
+    fun `an expression inside is kept and not computed`() {
         assertJson(dragged, compute(returns("literal", dragged), 2.5))
         assertJson(mapOf("a" to listOf(1, dragged)), compute(returns("literal", mapOf("a" to listOf(1, dragged)))))
     }

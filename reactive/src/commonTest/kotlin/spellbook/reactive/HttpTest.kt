@@ -233,7 +233,7 @@ class HttpTest {
     }
 
     @Test
-    fun `read json parses a body whatever its type says, and read text never does`() = runTest {
+    fun `read json parses a body whatever its type says and read text never does`() = runTest {
         fun read(url: String, how: String) = returns("http", mapOf("request" to mapOf("url" to url, "read" to how)), null)
         val untyped = collecting(read("https://api.test/untyped", "json"))
         then { http.respond("https://api.test/untyped", """{"parsed": true}""", type = null) }

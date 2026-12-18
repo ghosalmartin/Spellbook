@@ -136,7 +136,7 @@ class ArrayMapTest {
     }
 
     @Test
-    fun `index to puts each result's index in it, and leaves results that aren't maps alone`() {
+    fun `index to puts each result's index in it and leaves results that aren't maps alone`() {
         val value = returns("array_map", mapOf(
             "over" to listOf("a", "b", 3),
             "copy" to listOf(mapOf("value" to item(listOf()), "to" to listOf("v"))),
@@ -147,7 +147,7 @@ class ArrayMapTest {
     }
 
     @Test
-    fun `copies of one key, of a literal or of an item, write as any copy does and fail as one does`() {
+    fun `copies of one key from a literal or an item write as any copy does and fail as one does`() {
         val rows = listOf(mapOf("name" to "a", "nothing" to null), mapOf("name" to "b", "nothing" to null))
         val copy = { value: Any?, to: List<Any?> -> mapOf("value" to value, "to" to to) }
         val value = returns("array_map", mapOf("over" to rows, "copy" to listOf(
