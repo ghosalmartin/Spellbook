@@ -51,3 +51,29 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: ./gradlew macosArm64Test compileKotlinIosArm64 compileKotlinIosSimulatorArm64
+
+  release:
+    # A push to main whose tests pass is released as the next version if it adds a feature or a fix: see
+    # .github/release.sh.
+    needs: [jvm, apple]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: release
+    steps:
+      # Every version too, to know the last one.
+      - name: Check out, with the history and the versions
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --object-format=sha256 .
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')" \
+            fetch --tags "https://github.com/$REPOSITORY.git" "$COMMIT"
+          git checkout --detach FETCH_HEAD
+      - run: .github/release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
