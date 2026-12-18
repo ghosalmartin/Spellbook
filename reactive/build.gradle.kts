@@ -32,6 +32,16 @@ kotlin {
 }
 
 publishing {
+    // GitHub Packages, where the release job publishes each version: see .github/release.sh.
+    repositories {
+        maven("https://maven.pkg.github.com/ghosalmartin/Spellbook") {
+            name = "GitHubPackages"
+            credentials {
+                username = System.getenv("GITHUB_ACTOR")
+                password = System.getenv("GITHUB_TOKEN")
+            }
+        }
+    }
     publications.withType<MavenPublication> {
         pom {
             name.set("Spellbook Reactive")
