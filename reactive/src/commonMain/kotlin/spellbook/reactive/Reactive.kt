@@ -226,6 +226,11 @@ public class Reactive(
         var verifiedAt = -1L
         var stale = false
 
+        /** Whether it waits for something the store may yet deliver, as found in the batch [waitsAt]. */
+        var waits = false
+        var waitsAt = -1L
+        var walking = false
+
         /** The requests and sockets it asked for when last computed, and those it asks for as it computes now. */
         var frozen: Map<Asking, Frozen> = emptyMap()
         var freezing: HashMap<Asking, Frozen>? = null
@@ -493,16 +498,38 @@ public class Reactive(
             }
         }
 
-        /** Whether [root] reads, however indirectly, a route the store may yet deliver. */
-        private fun waiting(root: Root): Boolean {
-            val seen = HashSet<Node>()
-            fun walk(node: Node): Boolean {
-                if (!seen.add(node)) return false
-                if (node is Feed) return node.pending
-                return node.reads.any { walk(it) }
+        /**
+         * Whether [node] reads, however indirectly, a route the store may yet deliver. Found once a batch for each
+         * node, however many streams read it: every stream walking all it reads, every batch, cost the streams times
+         * what they share.
+         */
+        private fun waiting(node: Node): Boolean {
+            if (node is Feed) return node.pending
+            if (node.waitsAt == batch) return node.waits
+            // Reading round a cycle, which fails, comes back to a node still being walked: it adds nothing here, but
+            // an answer of no that left it out isn't kept, as it may be yes once that node is walked through.
+            if (node.walking) {
+                unsure = true
+                return false
             }
-            return walk(root)
+            node.walking = true
+            val unsureBefore = unsure
+            unsure = false
+            var waits = false
+            for (read in node.reads) if (waiting(read)) {
+                waits = true
+                break
+            }
+            node.walking = false
+            if (waits || !unsure) {
+                node.waits = waits
+                node.waitsAt = batch
+            }
+            unsure = unsure || unsureBefore
+            return waits
         }
+
+        private var unsure = false
 
         /** Brings [node] up to date: computes it again if anything it read has changed since it last did. */
         private fun pull(node: Node) {
