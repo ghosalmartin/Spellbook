@@ -98,4 +98,22 @@ class ComparisonTest {
         // A pattern that doesn't compile fails each time, and is never kept.
         repeat(2) { kotlin.test.assertFailsWith<ComputeException> { counting.compute(returns("pattern", "(")) } }
     }
+
+    @Test
+    fun `one regular expression too many replaces the oldest and keeps the rest`() {
+        val compiled = HashMap<String, Regex>()
+        var kept = true
+        val counting = Compute(Compute.standard + ("pattern" to Keyword { spec ->
+            val pattern = string(spec)
+            regex(pattern).also { kept = compiled.put(pattern, it) === it }.pattern
+        }))
+        repeat(MAX_REGEXES + 1) { counting.compute(returns("pattern", "^a{$it}$")) }
+        // All but the first are as they were compiled; the first, the oldest, was dropped and is compiled again.
+        for (n in MAX_REGEXES downTo 2) {
+            counting.compute(returns("pattern", "^a{$n}$"))
+            assertTrue(kept, "Pattern $n was compiled again")
+        }
+        counting.compute(returns("pattern", "^a{0}$"))
+        assertTrue(!kept)
+    }
 }

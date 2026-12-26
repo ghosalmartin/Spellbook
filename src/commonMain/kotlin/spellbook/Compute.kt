@@ -39,7 +39,8 @@ public class Compute(public val keywords: Map<String, Keyword> = standard) {
         val kept = regexes.load()
         kept[pattern]?.let { return it }
         val regex = Regex(pattern)
-        if (pattern.length <= MAX_REGEX_LENGTH) regexes.store(if (kept.size >= MAX_REGEXES) mapOf(pattern to regex) else kept + (pattern to regex))
+        // The oldest makes way for a new one, so that one pattern too many doesn't cost compiling all of them again.
+        if (pattern.length <= MAX_REGEX_LENGTH) regexes.store((if (kept.size >= MAX_REGEXES) kept - kept.keys.first() else kept) + (pattern to regex))
         return regex
     }
 
