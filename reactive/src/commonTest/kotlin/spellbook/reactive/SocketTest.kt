@@ -426,4 +426,25 @@ class SocketTest {
         assertEquals(1, connection.sent.size)
         assertEquals(1, sockets.connections.size)
     }
+
+    @Test
+    fun `many readers of one socket each send once however many messages compute them again`() = runTest {
+        val reactive = reactive()
+        val outs = (0 until 50).map { collecting(socket("wss://live.test/score", "send" to "subscribe $it"), reactive) }
+        assertEquals((0 until 50).map { "subscribe $it" }.toSet(), connection.sent.toSet())
+        repeat(3) { n -> then { connection.receive("$n") } }
+        assertEquals(50, connection.sent.size)
+        assertTrue(outs.all { it.last() == Computed.Value(2) })
+        // A reader that stops is no longer sent for when the socket opens again.
+        val extra = backgroundScope.launch { reactive.stream(socket("wss://live.test/score", "send" to "extra")).collect {} }
+        settle()
+        assertEquals("extra", connection.sent.last())
+        extra.cancel()
+        settle()
+        connection.end()
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertFalse("extra" in connection.sent)
+        assertEquals(50, connection.sent.size)
+    }
 }

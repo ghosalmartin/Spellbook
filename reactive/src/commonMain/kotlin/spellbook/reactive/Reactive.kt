@@ -271,6 +271,8 @@ public class Reactive(
     private class Socket(val connecting: Connecting) : Feed() {
         val sends = HashMap<Node, LinkedHashSet<String>>()
         val wanted = MutableStateFlow<List<String>>(emptyList())
+        /** What [wanted] holds, to ask whether a message is in it without reading all of it. */
+        var wantedSet: Set<String> = emptySet()
         val outbox = Channel<String>(Channel.UNLIMITED)
         var unsent: String? = null
         val received = Channel<Any?>(SocketSpec.MAX_ACCUMULATE, BufferOverflow.DROP_OLDEST)
@@ -279,7 +281,19 @@ public class Reactive(
         var keep = 1
 
         fun publish() {
-            wanted.value = sends.values.flatten().distinct()
+            val all = LinkedHashSet<String>()
+            for (texts in sends.values) all += texts
+            wantedSet = all
+            wanted.value = all.toList()
+        }
+
+        /** Adds [texts] to [wanted] now, for a connection that opens before [publish] is next called. */
+        fun want(texts: List<String>) {
+            if (wantedSet.containsAll(texts)) return
+            val all = LinkedHashSet(wanted.value)
+            all += texts
+            wantedSet = all
+            wanted.value = all.toList()
         }
     }
 
@@ -340,6 +354,8 @@ public class Reactive(
         /** What each request or socket being asked for reads, innermost last, as [frozen] finds it. */
         private val tracking = ArrayList<HashSet<Node>>()
         private val unread = LinkedHashSet<Node>()
+        /** Sockets whose readers have changed what they ask to send, published once when the batch is done. */
+        private val republish = LinkedHashSet<Socket>()
         private var batch = 0L
         private var pending = 0
         private var window = 0
@@ -383,6 +399,10 @@ public class Reactive(
                         }
                     }
                     collect()
+                    // Once for each socket, however many of its readers computed again: each reader publishing for
+                    // itself read what every other reader sends, every time.
+                    for (socket in republish) socket.publish()
+                    republish.clear()
                 }
             } finally {
                 for (root in roots) root.out.close()
@@ -535,8 +555,8 @@ public class Reactive(
                 unread += read
             }
             for (read in node.reads) read.readers += node
-            for (read in before) if (read is Socket) read.publish()
-            for (read in node.reads) if (read is Socket && read !in before) read.publish()
+            for (read in before) if (read is Socket) republish += read
+            for (read in node.reads) if (read is Socket) republish += read
             if (changed || node.computedAt == 0L) node.changedAt = batch
             node.computedAt = batch
         }
@@ -643,7 +663,7 @@ public class Reactive(
             for (read in node.reads) {
                 read.readers -= node
                 unread += read
-                if (read is Socket && read.sends.remove(node) != null) read.publish()
+                if (read is Socket && read.sends.remove(node) != null) republish += read
             }
             node.reads.clear()
         }
@@ -796,7 +816,7 @@ public class Reactive(
             computing.lastOrNull()?.let { reader -> socket.sends.getOrPut(reader) { LinkedHashSet() } += listening.sends }
             // Added as it is asked for, so that what it sends on opening is already there; never taken away while the
             // reader computes, when what it asked for before is still being asked for again, or it would be sent again.
-            socket.wanted.value.let { wanted -> if (!wanted.containsAll(listening.sends)) socket.wanted.value = (wanted + listening.sends).distinct() }
+            socket.want(listening.sends)
             val accumulate = listening.accumulate
             if (accumulate != null && accumulate > socket.keep) socket.keep = accumulate
             return when (val delivery = socket.delivery) {
@@ -836,12 +856,13 @@ public class Reactive(
                             val sending = launch {
                                 // What readers ask to send goes first, on every connection, so that a subscription is
                                 // in place before anything sent from outside; then again whenever it changes.
-                                var previous = socket.wanted.value
-                                for (text in previous) open.send(text)
+                                val first = socket.wanted.value
+                                var previous: Set<String> = first.toHashSet()
+                                for (text in first) open.send(text)
                                 launch {
                                     socket.wanted.collect { wanted ->
                                         for (text in wanted) if (text !in previous) open.send(text)
-                                        previous = wanted
+                                        previous = wanted.toHashSet()
                                     }
                                 }
                                 // A message is kept until it is sent, so that one whose sending fails is sent on the
