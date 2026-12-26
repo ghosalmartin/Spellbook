@@ -87,4 +87,15 @@ class ComparisonTest {
         assertJson(true, compare("ending", "Hello world", "Hello", not = true))
         kotlin.test.assertFailsWith<ComputeException> { compare("starting", 12, "1") }
     }
+
+    @Test
+    fun `a regular expression is compiled once for every evaluation that uses it`() {
+        val compiled = ArrayList<Regex>()
+        val counting = Compute(Compute.standard + ("pattern" to Keyword { spec -> regex(string(spec)).also { compiled += it }.pattern }))
+        repeat(3) { counting.compute(returns("pattern", "^a+b$")) }
+        kotlin.test.assertSame(compiled[0], compiled[1])
+        kotlin.test.assertSame(compiled[0], compiled[2])
+        // A pattern that doesn't compile fails each time, and is never kept.
+        repeat(2) { kotlin.test.assertFailsWith<ComputeException> { counting.compute(returns("pattern", "(")) } }
+    }
 }

@@ -28,6 +28,21 @@ public class Compute(public val keywords: Map<String, Keyword> = standard) {
     /** Computes [value] with [element] as the current element (the one [Keywords.item] reads). */
     public fun compute(value: Any?, element: Any?): Any? = Context(this).with(element).outermost(value)
 
+    // The regular expressions content has used, kept between evaluations: compiling one costs many times what
+    // matching it does. The map is never changed, only replaced, so any thread may read it.
+    @OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+    private val regexes = kotlin.concurrent.atomics.AtomicReference<Map<String, Regex>>(emptyMap())
+
+    /** [pattern] compiled, or as it was compiled before. At most [MAX_REGEXES] are kept, and none too long to match. */
+    @OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+    internal fun regex(pattern: String): Regex {
+        val kept = regexes.load()
+        kept[pattern]?.let { return it }
+        val regex = Regex(pattern)
+        if (pattern.length <= MAX_REGEX_LENGTH) regexes.store(if (kept.size >= MAX_REGEXES) mapOf(pattern to regex) else kept + (pattern to regex))
+        return regex
+    }
+
     public companion object {
         public const val RETURNS: String = "{returns}"
         public const val DEFAULT: String = "default"
@@ -97,6 +112,9 @@ public const val MAX_DEPTH: Int = 256
 /** The longest regular expression `comparison`'s `matching` and `string`'s `replace` compile. */
 internal const val MAX_REGEX_LENGTH: Int = 1_000
 
+/** The most regular expressions a [Compute] keeps compiled, so that content with endless patterns can't fill memory. */
+internal const val MAX_REGEXES: Int = 128
+
 /**
  * The longest string a regular expression is matched against. Matching recurses, on some patterns once for every
  * character, so a long string can overflow the stack, and backtracking can take time out of all proportion to it.
@@ -140,9 +158,9 @@ internal class Snapshot(
     /** What to throw to unwind out of a keyword after a failure. */
     val unwind: Unwind get() = signal ?: Unwind().also { signal = it }
 
-    fun regex(pattern: String): Regex {
+    fun regex(pattern: String, engine: Compute): Regex {
         val cache = regexes ?: HashMap<String, Regex>().also { regexes = it }
-        return cache.getOrPut(pattern) { Regex(pattern) }
+        return cache.getOrPut(pattern) { engine.regex(pattern) }
     }
 
     /** Records a new failure and returns [Failed]. */
@@ -269,17 +287,17 @@ public class Context internal constructor(
     /** Whether a keyword's spec has the field [name]. */
     public fun Any?.has(name: String): Boolean = (this as? Map<*, *>)?.containsKey(name) == true
 
-    /** [pattern] compiled once per evaluation. */
-    public fun regex(pattern: String): Regex = evaluation.regex(pattern)
+    /** [pattern] compiled once, and kept by the [engine] for the evaluations that follow. */
+    public fun regex(pattern: String): Regex = evaluation.regex(pattern, engine)
 
     /**
-     * [pattern] compiled once per evaluation, to match against [input], failing if either is longer than the most
+     * [pattern] compiled once, to match against [input], failing if either is longer than the most
      * allowed, [MAX_REGEX_LENGTH] and [MAX_REGEX_INPUT].
      */
     internal fun regex(pattern: String, input: String): Regex {
         if (pattern.length > MAX_REGEX_LENGTH) fail { "Expected a regular expression of at most $MAX_REGEX_LENGTH characters but got ${pattern.length}" }
         if (input.length > MAX_REGEX_INPUT) fail { "Expected a string of at most $MAX_REGEX_INPUT characters to match but got ${input.length}" }
-        return evaluation.regex(pattern)
+        return evaluation.regex(pattern, engine)
     }
 
     // Failing and recovering.
