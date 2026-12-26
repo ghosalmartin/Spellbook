@@ -99,4 +99,14 @@ class ArraySliceTest {
     fun `from negative to oversised`() {
         assertJson(oneToTen, compute(returns("array_slice", mapOf("from" to -7, "to" to 30, "of" to oneToTen))))
     }
+
+    @Test
+    fun `computes only the elements of the slice`() {
+        var computed = 0
+        val counting = Compute(Compute.standard + ("tick" to Keyword { spec -> computed++; spec }))
+        val ticks = (0 until 100).map { returns("tick", it) }
+        assertJson(listOf(2, 3, 4), counting.compute(returns("array_slice", mapOf("of" to ticks, "from" to 2, "to" to 5))))
+        assertJson(listOf(97, 96, 95), counting.compute(returns("array_slice", mapOf("of" to ticks, "from" to 2, "to" to 5, "reversed" to true))))
+        kotlin.test.assertEquals(6, computed)
+    }
 }

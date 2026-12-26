@@ -403,13 +403,29 @@ public object Keywords {
             ),
         ),
     ) { spec ->
-        val of = list(spec, "of")
+        // Only the elements of the slice are computed, so a slice of a long list costs what it returns.
+        val of = elements(spec, "of")
         if (of.isEmpty()) fail("Array is empty")
-        val array = if (bool(spec, "reversed", false)) of.reversed() else of
+        val reversed = bool(spec, "reversed", false)
         val from = int(spec, "from", 0)
-        val to = int(spec, "to", array.size)
+        val to = int(spec, "to", of.size)
         if (from > to) fail("Start index $from is greater than end index $to")
-        array.subList(from.coerceIn(0, array.size), to.coerceIn(0, array.size))
+        val start = from.coerceIn(0, of.size)
+        val end = to.coerceIn(0, of.size)
+        val out = ArrayList<Any?>(end - start)
+        val waiting = Waiting()
+        for (i in start until end) {
+            val at = if (reversed) of.lastIndex - i else i
+            val value = attempt(of[at])
+            if (value === Failed) {
+                evaluation.within(at)
+                evaluation.within("of")
+                if (waiting.note(evaluation)) continue
+                return@keyword Failed
+            }
+            out += value
+        }
+        waiting.failure(evaluation) ?: out
     }
 
     /** `array_subscript`: the element of `of` at `index`, counting from the end when `reversed`. */
@@ -424,8 +440,11 @@ public object Keywords {
         ),
     ) { spec ->
         val index = int(spec, "index")
-        val array = list(spec, "of")
-        (if (bool(spec, "reversed", false)) array.reversed() else array).getOrElse(index) { return@keyword failed { "No element at $index of ${array.describe()}" } }
+        // Only the element asked for is computed, so reading one element of a long list costs one element.
+        val array = elements(spec, "of")
+        val at = if (bool(spec, "reversed", false)) array.lastIndex - index else index
+        if (index < 0 || at !in array.indices) return@keyword failed { "No element at $index of ${array.describe()}" }
+        within("of") { within(at) { value(array[at]) } }
     }
 
     /** `array_sort`: `array` sorted by each predicate in turn (a `key_path` and an `order`), stable for ties. */
