@@ -246,9 +246,9 @@ public class Reactive(
 
     /** Where in a node's expression a request or socket is asked for: the spec, by identity, and the current element. */
     private class Asking(val spec: Any?, val element: Any?) {
-        // Worked out once, from the top of the element only: hashing all of a large element, for every request
-        // asked for with it, cost far more than asking did.
-        private val hash = shallowHash(element)
+        // Worked out once, from the first levels of the element only: hashing all of a large element, for every
+        // request asked for with it, cost far more than asking did.
+        private val hash = elementHash(element)
         override fun equals(other: Any?): Boolean = other is Asking && spec === other.spec && hash == other.hash && jsonEquals(element, other.element)
         override fun hashCode(): Int = hash
     }
@@ -1105,32 +1105,33 @@ private sealed interface Delivery {
 }
 
 /**
- * A hash that agrees with [jsonEquals] and reads one level of [value]: its own leaves, and only the size of each list
- * or map inside it. Elements of a list that differ, as rows do by an id, hash apart without reading all of each.
+ * A hash that agrees with [jsonEquals] and reads only so much of [value]: what [budget] allows, shared out evenly
+ * among what each list or map holds, so that rows which differ a level or two down, as `{"node": {"id": …}}` do, hash
+ * apart without reading all of each. Past the budget a list or map counts only by its size.
+ *
+ * Every entry of a map it reads is given the same share, and the entries are added up, so that the order of the
+ * entries doesn't matter, as it doesn't to jsonEquals; of a list, only the first [ELEMENT_HASH_ELEMENTS] are read.
  */
-private fun shallowHash(value: Any?): Int = when (value) {
-    is Map<*, *> -> {
-        // Added up, so that the order of the entries doesn't matter, as it doesn't to jsonEquals.
+internal fun elementHash(value: Any?, budget: Int = ELEMENT_HASH_BUDGET): Int = when (value) {
+    is Map<*, *> -> if (budget <= 0 || value.isEmpty()) value.size else {
+        val each = (budget - 1) / value.size
         var hash = value.size
-        for ((key, inside) in value) hash += key.hashCode() xor leafHash(inside)
+        for ((key, inside) in value) hash += (key.hashCode() * 31) xor elementHash(inside, each)
         hash
     }
-    is List<*> -> {
+    is List<*> -> if (budget <= 0 || value.isEmpty()) value.size else {
+        val read = minOf(value.size, ELEMENT_HASH_ELEMENTS)
+        val each = (budget - 1) / read
         var hash = value.size
-        for (i in 0 until minOf(value.size, SHALLOW_HASH_ELEMENTS)) hash = hash * 31 + leafHash(value[i])
+        for (i in 0 until read) hash = hash * 31 + elementHash(value[i], each)
         hash
     }
-    else -> leafHash(value)
-}
-
-private fun leafHash(value: Any?): Int = when (value) {
-    is Map<*, *> -> value.size
-    is List<*> -> value.size
     else -> jsonHash(value)
 }
 
-/** How many elements of a list [shallowHash] reads. */
-private const val SHALLOW_HASH_ELEMENTS = 8
+/** How many lists and maps inside an element [elementHash] may read into, about, and how many elements of a list. */
+private const val ELEMENT_HASH_BUDGET = 64
+private const val ELEMENT_HASH_ELEMENTS = 8
 
 private object Absent
 

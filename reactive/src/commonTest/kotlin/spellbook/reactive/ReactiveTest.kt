@@ -447,4 +447,29 @@ class ReactiveTest {
 
         assertEquals(Computed.Value("Hello"), out.last())
     }
+
+    @Test
+    fun `elements that differ a level or two down hash apart`() {
+        fun distinct(rows: List<Any?>) = rows.map { elementHash(it) }.toSet().size
+        assertEquals(2000, distinct((0 until 2000).map { mapOf("url" to "https://api.test/$it") }))
+        assertEquals(2000, distinct((0 until 2000).map { mapOf("node" to mapOf("url" to "https://api.test/$it")) }))
+        assertEquals(2000, distinct((0 until 2000).map { mapOf("type" to "row", "node" to mapOf("id" to it, "tags" to listOf("a", "b")), "seen" to false) }))
+        assertEquals(2000, distinct((0 until 2000).map { listOf(listOf(it, "x"), listOf("y")) }))
+        assertEquals(2000, distinct((0 until 2000).map { listOf(mapOf("id" to it)) }))
+    }
+
+    @Test
+    fun `elements that are equal as JSON hash alike`() {
+        val pairs = listOf<Pair<Any?, Any?>>(
+            mapOf("a" to 1, "b" to mapOf("c" to 2, "d" to listOf(3, 4))) to mapOf("b" to mapOf("d" to listOf(3.0, 4L), "c" to 2.0), "a" to 1L),
+            listOf(0.0, Double.NaN, mapOf("x" to 1.5f)) to listOf(-0.0, Double.NaN, mapOf("x" to 1.5)),
+            mapOf("n" to mapOf("m" to mapOf("deep" to listOf(1, mapOf("k" to 2))))) to mapOf("n" to mapOf("m" to mapOf("deep" to listOf(1.0, mapOf("k" to 2L))))),
+            (0 until 100).associate { "k$it" to mapOf("v" to it) } to (99 downTo 0).associate { "k$it" to mapOf("v" to it.toDouble()) },
+            (0 until 50).map { it } to (0 until 50).map { it.toDouble() },
+        )
+        for ((a, b) in pairs) {
+            assertTrue(spellbook.jsonEquals(a, b), "$a and $b")
+            assertEquals(elementHash(a), elementHash(b), "$a and $b")
+        }
+    }
 }
