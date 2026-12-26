@@ -233,8 +233,11 @@ public class Reactive(
 
     /** Where in a node's expression a request or socket is asked for: the spec, by identity, and the current element. */
     private class Asking(val spec: Any?, val element: Any?) {
-        override fun equals(other: Any?): Boolean = other is Asking && spec === other.spec && jsonEquals(element, other.element)
-        override fun hashCode(): Int = jsonHash(element)
+        // Worked out once, from the top of the element only: hashing all of a large element, for every request
+        // asked for with it, cost far more than asking did.
+        private val hash = shallowHash(element)
+        override fun equals(other: Any?): Boolean = other is Asking && spec === other.spec && hash == other.hash && jsonEquals(element, other.element)
+        override fun hashCode(): Int = hash
     }
 
     /** A request or socket as asked for, what was read to ask for it, and the batch in which it was. */
@@ -1014,6 +1017,34 @@ private sealed interface Delivery {
         else -> false
     }
 }
+
+/**
+ * A hash that agrees with [jsonEquals] and reads one level of [value]: its own leaves, and only the size of each list
+ * or map inside it. Elements of a list that differ, as rows do by an id, hash apart without reading all of each.
+ */
+private fun shallowHash(value: Any?): Int = when (value) {
+    is Map<*, *> -> {
+        // Added up, so that the order of the entries doesn't matter, as it doesn't to jsonEquals.
+        var hash = value.size
+        for ((key, inside) in value) hash += key.hashCode() xor leafHash(inside)
+        hash
+    }
+    is List<*> -> {
+        var hash = value.size
+        for (i in 0 until minOf(value.size, SHALLOW_HASH_ELEMENTS)) hash = hash * 31 + leafHash(value[i])
+        hash
+    }
+    else -> leafHash(value)
+}
+
+private fun leafHash(value: Any?): Int = when (value) {
+    is Map<*, *> -> value.size
+    is List<*> -> value.size
+    else -> jsonHash(value)
+}
+
+/** How many elements of a list [shallowHash] reads. */
+private const val SHALLOW_HASH_ELEMENTS = 8
 
 private object Absent
 
