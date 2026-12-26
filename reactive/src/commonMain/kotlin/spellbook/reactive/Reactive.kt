@@ -431,7 +431,12 @@ public class Reactive(
                     if (feed.pending) pending--
                     val before = feed.delivery
                     feed.delivery = message.delivery
-                    if (before == null || !before.same(message.delivery)) {
+                    // The remote routes are compared in full: every route read is matched against them again when
+                    // they change, which costs far more than finding that a store sent the same ones again.
+                    val delivery = message.delivery
+                    val sameRemotes = feed is Subscription && feed.route == remotes && before is Delivery.Raw && delivery is Delivery.Raw &&
+                        jsonEquals(before.value, delivery.value)
+                    if (before == null || !(sameRemotes || before.same(delivery))) {
                         feed.changedAt = batch
                         stale(feed)
                     }
