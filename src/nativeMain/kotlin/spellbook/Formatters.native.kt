@@ -102,9 +102,12 @@ internal actual object Formatters {
     private fun NSNumberFormatter.string(number: NSNumber): String =
         stringFromNumber(number) ?: throw IllegalArgumentException("Cannot write $number")
 
+    // Read once: asking Foundation for its list and searching it costs many times what writing a price does.
+    @Suppress("UNCHECKED_CAST")
+    private val currencies: Set<String> by lazy { (NSLocale.ISOCurrencyCodes as List<String>).toHashSet() }
+
     actual fun price(amount: Double, settings: PriceSettings): String {
-        @Suppress("UNCHECKED_CAST")
-        if (settings.currency !in (NSLocale.ISOCurrencyCodes as List<String>)) throw IllegalArgumentException("Unknown currency ${settings.currency}")
+        if (settings.currency !in currencies) throw IllegalArgumentException("Unknown currency ${settings.currency}")
         return locked {
             kept(settings to localeKey(settings.locale)) {
                 NSNumberFormatter().apply {
