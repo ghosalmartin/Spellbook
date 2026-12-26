@@ -1035,14 +1035,16 @@ private fun Route.startsWith(prefix: Route): Boolean = size >= prefix.size && su
 /** A remote route's definition: a [pattern] of keys, `{name}` capturing a key, and the [data] it serves. */
 private class RemoteRoute(val pattern: List<Any?>, val data: Any?) {
 
+    /** The name each segment captures, or null where it is a key to match: read once, not for every route matched. */
+    private val names: List<String?> = pattern.map { segment -> (segment as? String)?.let { parameter.matchEntire(it)?.groupValues?.get(1) } }
+
     /** What the pattern captures from [route], of the same length, or null if it doesn't match. */
     fun capture(route: Route): Map<String, Any?>? {
         var item: MutableMap<String, Any?>? = null
         for (i in pattern.indices) {
-            val segment = pattern[i]
-            val name = (segment as? String)?.let { parameter.matchEntire(it)?.groupValues?.get(1) }
+            val name = names[i]
             if (name != null) (item ?: LinkedHashMap<String, Any?>().also { item = it })[name] = route[i]
-            else if (!jsonEquals(segment, route[i])) return null
+            else if (!jsonEquals(pattern[i], route[i])) return null
         }
         return item ?: emptyMap()
     }
