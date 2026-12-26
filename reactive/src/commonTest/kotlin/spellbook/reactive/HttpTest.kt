@@ -565,7 +565,10 @@ class HttpTest {
             var computed = 0
             val counting = Compute.standard + ("tick" to spellbook.Keyword { computed++; 1 })
             val reactive = Reactive(store, keywords = counting, scope = backgroundScope, http = http, coalesce = coalesce)
-            val out = collecting(returns("list", listOf(returns("tick", null)) + (0 until 20).map { get("https://api.test/$name/$it") }), reactive)
+            // Answered while they are still awaited, before any is given up as loading.
+            val out = mutableListOf<Computed>()
+            backgroundScope.launch { reactive.stream(returns("list", listOf(returns("tick", null)) + (0 until 20).map { get("https://api.test/$name/$it") })).toList(out) }
+            runCurrent()
             val before = computed
             repeat(20) {
                 http.respond("https://api.test/$name/$it")
@@ -581,16 +584,66 @@ class HttpTest {
         assertEquals(1, computes("together", 50.seconds / 1000))
     }
 
+    /** A stream of three requests and a route, read with coalescing, and how many times it has computed. */
+    private class Coalescing(val computes: () -> Int, val out: List<Computed>)
+
+    private fun TestScope.coalescing(name: String): Coalescing {
+        var computed = 0
+        val counting = Compute.standard + ("tick" to spellbook.Keyword { computed++; 1 })
+        val reactive = Reactive(store, keywords = counting, scope = backgroundScope, http = http, coalesce = 50.seconds / 1000)
+        store.set("x", value = 0)
+        val out = mutableListOf<Computed>()
+        val expression = returns("list", listOf(returns("tick", null), from("x")) + listOf("a", "b", "never").map { get("https://api.test/$name/$it", default = it) })
+        backgroundScope.launch { reactive.stream(expression).toList(out) }
+        runCurrent()
+        return Coalescing({ computed }, out)
+    }
+
     @Test
     fun `coalescing waits no longer than it is told to for responses that don't come`() = runTest {
-        val reactive = Reactive(store, scope = backgroundScope, http = http, coalesce = 50.seconds / 1000)
-        val out = collecting(returns("list", listOf(get("https://api.test/quick", default = "…"), get("https://api.test/never", default = "…"))), reactive)
-        http.respond("https://api.test/quick")
-        advanceTimeBy(49)
+        val stream = coalescing("wait")
+        val before = stream.computes()
+        http.respond("https://api.test/wait/a")
+        advanceTimeBy(10)
         runCurrent()
-        assertEquals(Computed.Value(listOf("…", "…")), out.last())
+        http.respond("https://api.test/wait/b")
+        advanceTimeBy(39)
+        runCurrent()
+        assertEquals(before, stream.computes())
         advanceTimeBy(2)
         runCurrent()
-        assertEquals(200, assertIs<Map<*, *>>(assertIs<List<*>>(assertIs<Computed.Value>(out.last()).value)[0])["status"])
+        assertEquals(before + 1, stream.computes())
+    }
+
+    @Test
+    fun `coalescing never holds up a change in the store`() = runTest {
+        val stream = coalescing("store")
+        val before = stream.computes()
+        http.respond("https://api.test/store/a")
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(before, stream.computes())
+        store.set("x", value = 1)
+        runCurrent()
+        // Computed at once, with the response that had come.
+        assertEquals(before + 1, stream.computes())
+        settle()
+        val value = assertIs<List<*>>(assertIs<Computed.Value>(stream.out.last()).value)
+        assertEquals(1, value[1])
+        assertEquals(200, assertIs<Map<*, *>>(value[2])["status"])
+    }
+
+    @Test
+    fun `coalescing doesn't wait for a request given up as loading`() = runTest {
+        val stream = coalescing("hung")
+        settle()
+        val before = stream.computes()
+        http.respond("https://api.test/hung/a")
+        runCurrent()
+        assertEquals(before + 1, stream.computes())
+        http.respond("https://api.test/hung/b")
+        runCurrent()
+        assertEquals(before + 2, stream.computes())
+        assertEquals(200, assertIs<Map<*, *>>(assertIs<List<*>>(assertIs<Computed.Value>(stream.out.last()).value)[3])["status"])
     }
 }

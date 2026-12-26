@@ -109,7 +109,8 @@ public sealed interface Computed {
  * A response computes again whatever reads it, as it comes, so an expression that reads many requests, such as one
  * for each element of a list, computes again once for each response. With [coalesce] above zero, the responses that
  * come within that long of the first, while others are still on their way, are taken together and computed once; the
- * first waits that long at most. Zero, as it is unless given, takes each as it comes.
+ * first waits that long at most, and nothing else waits at all: a change in the store, a message on a socket or a new
+ * stream is computed as it comes, with the responses so far. Zero, as it is unless given, takes each as it comes.
  *
  * [remotes] is the route in the store of remote routes: `[{"route": ["api", "programme", "{id}"], "data": …}]`. A route
  * at or beneath one that matches a pattern is served by its `data`, an expression computed with what the pattern
@@ -432,17 +433,20 @@ public class Reactive(
         }
 
         /**
-         * Takes what else comes within [coalesce], while requests are still on their way, into this batch, so that
-         * what reads many requests computes once for the responses that come together, not once for each.
+         * Takes the responses that come within [coalesce], while requests are still on their way, into this batch, so
+         * that what reads many requests computes once for the responses that come together, not once for each. Only
+         * responses are waited for: anything else that comes, a change in the store, a message on a socket or a new
+         * stream, is taken and ends the wait, so that it is never held up. Nor is a request waited for once it has
+         * been given up as loading.
          */
         private suspend fun gather() {
             val mine = ++gathering
             val timer = scope.launch { delay(coalesce); inbox.send(Message.Gathered(mine)) }
             try {
-                while (fetches.values.any { it.delivery == null }) {
+                while (fetches.values.any { it.pending }) {
                     val message = inbox.receive()
-                    if (message is Message.Gathered && message.gathering == mine) break
                     handle(message)
+                    if (!(message is Message.Deliver && message.feed is Fetch)) break
                 }
             } finally {
                 timer.cancel()
