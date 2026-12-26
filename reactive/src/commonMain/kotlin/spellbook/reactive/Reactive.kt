@@ -106,6 +106,11 @@ public sealed interface Computed {
  * is opened once for everything that reads it, sends what its readers ask it to send, opens again after a while when
  * it closes or fails, and is closed when nothing reads it. [send] sends on it from outside, as for an action.
  *
+ * A response computes again whatever reads it, as it comes, so an expression that reads many requests, such as one
+ * for each element of a list, computes again once for each response. With [coalesce] above zero, the responses that
+ * come within that long of the first, while others are still on their way, are taken together and computed once; the
+ * first waits that long at most. Zero, as it is unless given, takes each as it comes.
+ *
  * [remotes] is the route in the store of remote routes: `[{"route": ["api", "programme", "{id}"], "data": …}]`. A route
  * at or beneath one that matches a pattern is served by its `data`, an expression computed with what the pattern
  * captured as `item` (`{"id": "abc"}` for `["api", "programme", "abc"]`), once for everything that reads it while
@@ -126,6 +131,7 @@ public class Reactive(
     private val http: Http? = null,
     private val sockets: Sockets? = null,
     private val remotes: Route? = null,
+    private val coalesce: Duration = Duration.ZERO,
     private val events: (name: String, context: Map<String, Any?>) -> Unit = { _, _ -> },
 ) {
 
@@ -208,6 +214,8 @@ public class Reactive(
         class Unwatch(val root: Root) : Message
         class Deliver(val feed: Feed, val delivery: Delivery) : Message
         class Expired(val window: Int) : Message
+        /** The time to gather responses in, begun as [gathering], has passed. */
+        class Gathered(val gathering: Int) : Message
         /** A socket has messages in [Socket.received]. */
         class Received(val socket: Socket) : Message
         class Send(val url: String, val text: String, val sent: CompletableDeferred<Boolean>) : Message
@@ -366,6 +374,9 @@ public class Reactive(
         private var window = 0
         private var open = false
         private var expiry: Job? = null
+        /** Whether a response has come in this batch, and how many times responses have been gathered. */
+        private var responded = false
+        private var gathering = 0
         val from: Keyword = keyword(
             Signature(
                 "The value at a route in the store, kept up to date: the expression computes again when it changes. Where the store allows, a value that is itself an expression is computed, and a route inside one reads into its value.",
@@ -387,8 +398,10 @@ public class Reactive(
                     // A select, not a timeout around receive, which can lose a message received as the time runs out.
                     val first = if (open) select { inbox.onReceive { it }; onTimeout(settle) { Message.Expired(window) } } else inbox.receive()
                     batch++
+                    responded = false
                     handle(first)
                     while (true) handle(inbox.tryReceive().getOrNull() ?: break)
+                    if (responded && coalesce > Duration.ZERO) gather()
                     for (root in roots) pull(root)
                     if (!open && pending > 0) {
                         open = true
@@ -418,8 +431,27 @@ public class Reactive(
             }
         }
 
+        /**
+         * Takes what else comes within [coalesce], while requests are still on their way, into this batch, so that
+         * what reads many requests computes once for the responses that come together, not once for each.
+         */
+        private suspend fun gather() {
+            val mine = ++gathering
+            val timer = scope.launch { delay(coalesce); inbox.send(Message.Gathered(mine)) }
+            try {
+                while (fetches.values.any { it.delivery == null }) {
+                    val message = inbox.receive()
+                    if (message is Message.Gathered && message.gathering == mine) break
+                    handle(message)
+                }
+            } finally {
+                timer.cancel()
+            }
+        }
+
         private fun handle(message: Message) {
             when (message) {
+                is Message.Gathered -> Unit
                 is Message.Watch -> {
                     roots += message.root
                     message.root.stale = true
@@ -428,6 +460,7 @@ public class Reactive(
                 is Message.Deliver -> {
                     val feed = message.feed
                     if (!live(feed)) return
+                    if (feed is Fetch) responded = true
                     if (feed.pending) pending--
                     val before = feed.delivery
                     feed.delivery = message.delivery

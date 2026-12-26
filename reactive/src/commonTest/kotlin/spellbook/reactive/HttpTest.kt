@@ -558,4 +558,39 @@ class HttpTest {
         assertEquals(Computed.Value("refused"), collecting(get("https://api.test/h", "request" to mapOf("url" to "https://api.test/h", "headers" to listOf(mapOf("name" to "X-Name\nX-Admin", "value" to "1"))), default = "refused")).last())
         assertEquals(0, http.sent.size)
     }
+
+    @Test
+    fun `responses that come together compute what reads them once when coalesced`() = runTest {
+        fun computes(name: String, coalesce: kotlin.time.Duration): Int {
+            var computed = 0
+            val counting = Compute.standard + ("tick" to spellbook.Keyword { computed++; 1 })
+            val reactive = Reactive(store, keywords = counting, scope = backgroundScope, http = http, coalesce = coalesce)
+            val out = collecting(returns("list", listOf(returns("tick", null)) + (0 until 20).map { get("https://api.test/$name/$it") }), reactive)
+            val before = computed
+            repeat(20) {
+                http.respond("https://api.test/$name/$it")
+                advanceTimeBy(1)
+                runCurrent()
+            }
+            settle()
+            assertEquals(21, assertIs<List<*>>(assertIs<Computed.Value>(out.last()).value).size)
+            return computed - before
+        }
+        // As each comes, unless told to gather them: once for each response.
+        assertEquals(20, computes("apart", kotlin.time.Duration.ZERO))
+        assertEquals(1, computes("together", 50.seconds / 1000))
+    }
+
+    @Test
+    fun `coalescing waits no longer than it is told to for responses that don't come`() = runTest {
+        val reactive = Reactive(store, scope = backgroundScope, http = http, coalesce = 50.seconds / 1000)
+        val out = collecting(returns("list", listOf(get("https://api.test/quick", default = "…"), get("https://api.test/never", default = "…"))), reactive)
+        http.respond("https://api.test/quick")
+        advanceTimeBy(49)
+        runCurrent()
+        assertEquals(Computed.Value(listOf("…", "…")), out.last())
+        advanceTimeBy(2)
+        runCurrent()
+        assertEquals(200, assertIs<Map<*, *>>(assertIs<List<*>>(assertIs<Computed.Value>(out.last()).value)[0])["status"])
+    }
 }
